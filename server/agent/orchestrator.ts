@@ -229,7 +229,7 @@ export async function takeTurn(session: Session, input: Incoming, context: TurnC
       escalate(session, [{ id: "screening-yes", label: "Patient reported a warning sign at the final check", level: "emergency" }], text);
       return;
     }
-    const clearNo = NO.test(text);
+    const clearNo = NO.test(text) && !UNSURE.test(text); // "no idea" is not a "no"
     if (!clearNo && session.asks < 2) {
       session.asks += 1;
       say(session, "Just to be sure, please answer yes or no: do you have any of those warning signs right now?");

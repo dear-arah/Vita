@@ -31,12 +31,17 @@ const NEGATOR = "(?:no|not|without|never|none|don't have|do not have|dont have|h
 /**
  * True when the words just before position `index` negate what follows,
  * e.g. "no chest pain", "I don't have any fever or cough".
+ * "Never had chest pain like this" is not a denial.
  * Deliberately narrow: when unsure we treat the statement as present.
  */
 export function isNegated(text: string, index: number): boolean {
   const clause = text.slice(0, index).split(/[.;!?]|\bbut\b|\bhowever\b|\bpero\b/i).at(-1)!;
   const filler = "(?:\\s+(?:any|a|an|the|having|have|had|experiencing|feeling|felt|been|more|real|severe|bad|ng|na|akong|ako))*";
-  const list = "(?:[\\w'-]+(?:\\s+[\\w'-]+){0,2}(?:\\s*,\\s*|\\s+(?:or|and|nor)\\s+))*";
+  // A negation only carries across a list that ends in "or"/"nor":
+  // "no fever, cough or chest pain" is negated, "no fever, chest pain" is not.
+  const item = "[\\w'-]+(?:\\s+[\\w'-]+){0,2}";
+  const list = `(?:(?:${item}\\s*,\\s*)*${item}\\s+(?:or|nor)\\s+)?`;
+  if (/\bnever\b/i.test(clause) && /\b(like (this|that)|this (bad|severe|much)|before|until)\b/i.test(text.slice(index))) return false;
   return new RegExp(`\\b${NEGATOR}\\b(?!\\s+(?:sure|certain))${filler}\\s*${list}(?:(?:any|a)\\s+)?$`, "i").test(clause);
 }
 
