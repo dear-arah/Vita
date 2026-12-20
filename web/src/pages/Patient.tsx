@@ -248,7 +248,7 @@ export function Patient() {
     const box = transcript.current;
     if (!box) return;
     // Show the start of the review form (or the last message before it), not its end.
-    const card = session?.status === "review" || session?.status === "urgent" ? box.querySelector(".review, .emergency") : null;
+    const card = session?.status === "review" ? box.querySelector(".review") : null;
     const target = card?.previousElementSibling as HTMLElement | null | undefined;
     box.scrollTo({ top: target ? target.offsetTop - box.offsetTop - 12 : box.scrollHeight, behavior: "smooth" });
   }, [session?.messages.length, pending, session?.status]);

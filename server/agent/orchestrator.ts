@@ -182,6 +182,11 @@ function toReview(session: Session, lead: string) {
 
 function escalate(session: Session, rules: { id: string; label: string; level: "emergency" | "crisis" }[], statement: string) {
   for (const rule of rules) session.safetyEvents.push(safetyEvent(rule, statement));
+  // The clinician needs to see what was said, even though the intake stops here.
+  if (!rules.some((r) => r.id === "screening-yes")) {
+    record(session, extract(statement), statement, false);
+    if (!session.fields.chiefComplaint) setField(session.fields, "chiefComplaint", { value: tidy(statement), origin: "patient", evidence: statement });
+  }
   session.status = "urgent";
   session.asking = undefined;
   session.pendingConfirm = undefined;
@@ -224,7 +229,7 @@ export async function takeTurn(session: Session, input: Incoming, context: TurnC
       escalate(session, [{ id: "screening-yes", label: "Patient reported a warning sign at the final check", level: "emergency" }], text);
       return;
     }
-    const clearNo = NO.test(text);
+    const clearNo = NO.test(text) && !UNSURE.test(text); // "no idea" is not a "no"
     if (!clearNo && session.asks < 2) {
       session.asks += 1;
       say(session, "Just to be sure, please answer yes or no: do you have any of those warning signs right now?");

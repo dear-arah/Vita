@@ -6,10 +6,10 @@ import { ReportPage } from "./pages/Report.tsx";
 import { Settings } from "./pages/Settings.tsx";
 
 const NAV = [
-  { path: "", label: "Patient assistant" },
-  { path: "dashboard", label: "Provider demo" },
-  { path: "settings", label: "Agent settings" },
-  { path: "developers", label: "Developers" },
+  { path: "", label: "Patient", more: " assistant" },
+  { path: "dashboard", label: "Provider", more: " demo" },
+  { path: "settings", label: "Settings", more: "" },
+  { path: "developers", label: "Developers", more: "" },
 ];
 
 function useRoute() {
@@ -40,7 +40,7 @@ export function App() {
           <a className="brand" href="#/"><Logo /><span>Vita</span><em>Demo</em></a>
           <nav aria-label="Main">
             {NAV.map((item) => (
-              <a key={item.path} href={`#/${item.path}`} aria-current={page === item.path ? "page" : undefined}>{item.label}</a>
+              <a key={item.path} href={`#/${item.path}`} aria-current={page === item.path ? "page" : undefined}>{item.label}<span className="more">{item.more}</span></a>
             ))}
           </nav>
         </header>

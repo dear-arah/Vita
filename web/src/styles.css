@@ -126,6 +126,8 @@ input[type="checkbox"], input[type="range"] { width: auto; }
 
 @media (max-width: 860px) {
   .topbar { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px 6px; }
+  .topbar nav a { flex: 1; text-align: center; padding: 7px 6px; font-size: 0.86rem; }
+  .topbar .more { display: none; }
   .page { padding: 12px; }
   .intake { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .chat { height: calc(100dvh - 130px); min-height: 460px; }
@@ -176,7 +178,7 @@ dl { margin: 0; }
 .metric strong { font-size: 1.7rem; line-height: 1.3; }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .button[aria-pressed="true"].small { background: var(--brand-soft); border-color: #9cccc6; color: var(--brand-dark); }
-.table-wrap { overflow-x: auto; }
+.table-wrap { position: relative; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 th { text-align: left; font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
