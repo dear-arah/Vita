@@ -3,7 +3,7 @@
 import { FIELD_LABELS, type AgentConfig, type FieldId, type Fields, type Session } from "../../shared/types.ts";
 import { activeRules, safetyEvent, screen, urgentGuidance, URGENT_REMINDER } from "../safety/screen.ts";
 import { extract, findSymptoms, type Extraction, type Found } from "./extract.ts";
-import type { LlmProvider } from "./llm.ts";
+import { firstUsable, type LlmProvider } from "./llm.ts";
 import { nextField, question, WHY } from "./questions.ts";
 import { tidy } from "./text.ts";
 
@@ -152,9 +152,9 @@ const AI_FIELDS: FieldId[] = ["name", "age", "onset", "duration", "location", "s
  * built-in parser missed. Both are checked: values must quote the patient, and the
  * reply must pass the safety filter. One clear task keeps small local models on track.
  */
-async function askModel(session: Session, text: string, context: TurnContext, target: FieldId) {
+async function askModel(session: Session, text: string, context: TurnContext, llm: LlmProvider, target: FieldId) {
   const open = AI_FIELDS.filter((f) => !session.fields[f] && session.requiredFields.includes(f));
-  const raw = await context.llm!.complete([
+  const raw = await llm.complete([
     {
       role: "system",
       content: `You are ${context.config.agentName}, a patient intake assistant for ${context.config.organizationName}. You are not a doctor: never diagnose, never suggest medicines, never say the patient is fine. The conversation is already under way, so do not greet or introduce yourself. Answer with JSON only: {"asks":"<the field name you were given>","reply":"<a short warm acknowledgement of what the patient just said, then the question you were given, in natural words, keeping any number scale or examples it contains>","extracted":[]}. Leave "extracted" empty unless the patient's message clearly states one of the other open fields; then add {"field":"...","value":"...","quote":"<words copied from the message>"}.`,
@@ -167,14 +167,22 @@ async function askModel(session: Session, text: string, context: TurnContext, ta
   const json = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)) as {
     extracted?: { field?: string; value?: unknown; quote?: unknown }[]; asks?: string; reply?: unknown;
   };
-  for (const item of json.extracted ?? []) {
+  return { asks: json.asks, reply: typeof json.reply === "string" ? json.reply.trim() : "", extracted: json.extracted ?? [] };
+}
+
+/** Whether the model's wording can be said to the patient. */
+const speakable = (model: { asks?: string; reply: string }, next: FieldId) =>
+  model.asks === next && isSafeReply(model.reply) && model.reply.includes("?") && !/^\s*(hi|hello|good (morning|afternoon|evening))\b/i.test(model.reply);
+
+/** Keeps details the model picked up, only when they quote what the patient said. */
+function keepExtracted(session: Session, text: string, extracted: { field?: string; value?: unknown; quote?: unknown }[]) {
+  for (const item of extracted) {
     const id = item.field as FieldId;
     if (!AI_FIELDS.includes(id) || session.fields[id]) continue;
     if (typeof item.value !== "string" || typeof item.quote !== "string") continue;
     if (!item.quote.trim() || !norm(text).includes(norm(item.quote))) continue;
     setField(session.fields, id, { value: item.value.slice(0, 200), origin: "ai", evidence: item.quote });
   }
-  return { asks: json.asks, reply: typeof json.reply === "string" ? json.reply.trim() : "" };
 }
 
 function toReview(session: Session, lead: string) {
@@ -324,16 +332,26 @@ export async function takeTurn(session: Session, input: Incoming, context: TurnC
   }
 
   // 7. Optional AI pass for understanding and phrasing.
-  let model: { asks?: string; reply: string } | undefined;
+  let model: Awaited<ReturnType<typeof askModel>> | undefined;
+  let answeredBy = "";
   session.engine = "builtin";
   const target = nextField(session);
   if (context.llm && target && target !== "redFlagCheck") {
     try {
-      model = await askModel(session, text, context, target);
+      const result = await firstUsable(
+        context.llm,
+        (llm) => askModel(session, text, context, llm, target).catch((error: Error) => {
+          if (llm === context.llm) context.onAiError?.(error.message);
+          throw error;
+        }),
+        (answer) => speakable(answer, target),
+      );
+      model = result.answer;
+      answeredBy = result.by.model;
+      keepExtracted(session, text, model.extracted);
       session.aiUnavailable = false;
-    } catch (error) {
+    } catch {
       session.aiUnavailable = true;
-      context.onAiError?.((error as Error).message);
     }
   }
 
@@ -342,8 +360,8 @@ export async function takeTurn(session: Session, input: Incoming, context: TurnC
   if (!next) { toReview(session, lead); return; }
   session.asks = next === session.asking ? session.asks + 1 : 1;
   session.asking = next;
-  if (model && model.asks === next && isSafeReply(model.reply) && model.reply.includes("?") && !/^\s*(hi|hello|good (morning|afternoon|evening))\b/i.test(model.reply)) {
-    session.engine = context.llm!.model;
+  if (model && speakable(model, next)) {
+    session.engine = answeredBy;
     say(session, model.reply);
     return;
   }

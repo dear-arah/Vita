@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { captionVisible, extendsSpeech, type Caption } from "../../../shared/speech.ts";
 import type { AgentConfig, FieldId, Session } from "../../../shared/types.ts";
 import { api, ApiError, type ConfigResponse } from "../api.ts";
 import { startAgoraCall, type LiveCall } from "../voice/agora.ts";
@@ -103,8 +104,10 @@ export function Patient() {
   const [muted, setMuted] = useState<boolean>();
   const [panelOpen, setPanelOpen] = useState(false);
   const [agora, setAgora] = useState(false);
+  const [backups, setBackups] = useState<string[]>([]);
   const [call, setCall] = useState<"off" | "connecting" | "live">("off");
   const [notice, setNotice] = useState("");
+  const [caption, setCaption] = useState<Caption & { turn: number }>();
   const live = useRef<LiveCall | null>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const conversingRef = useRef(false);
@@ -122,6 +125,7 @@ export function Patient() {
     void live.current?.hangUp();
     live.current = null;
     setCall("off");
+    setCaption(undefined);
   }, []);
 
   const startNew = useCallback(async () => {
@@ -138,7 +142,7 @@ export function Patient() {
 
   useEffect(() => {
     api.config().then(setSettings).catch((e) => setError(e.message));
-    api.health().then((h) => setAgora(h.agora.configured)).catch(() => {});
+    api.health().then((h) => { setAgora(h.agora.configured); setBackups(h.ai.backups ?? []); }).catch(() => {});
     const stored = sessionStorage.getItem(STORAGE_KEY);
     if (!stored) void startNew();
     else api.session(stored).then(setSession).catch(() => startNew());
@@ -152,7 +156,7 @@ export function Patient() {
     if (call !== "live" || !sessionId) return;
     const timer = setInterval(() => {
       api.session(sessionId).then((next) => setSession((old) => (old?.id === next.id && old.updatedAt !== next.updatedAt ? next : old))).catch(() => {});
-    }, 1000);
+    }, 500);
     return () => clearInterval(timer);
   }, [call, sessionId]);
 
@@ -223,7 +227,11 @@ export function Patient() {
     setNotice("");
     setError("");
     try {
-      live.current = await startAgoraCall(session.id, (reason) => { live.current = null; setCall("off"); setNotice(reason); });
+      live.current = await startAgoraCall(session.id, {
+        onHeard: (text, turn) => setCaption((old) => ({ text, turn, answered: false, startedAt: old?.turn === turn ? old.startedAt : Date.now() })),
+        onReply: () => setCaption((old) => old && { ...old, answered: true }),
+        onEnded: (reason) => { live.current = null; setCall("off"); setCaption(undefined); setNotice(reason); },
+      });
       setCall("live");
     } catch (e) {
       setCall("off");
@@ -252,7 +260,7 @@ export function Patient() {
     const card = session?.status === "review" ? box.querySelector(".review") : null;
     const target = card?.previousElementSibling as HTMLElement | null | undefined;
     box.scrollTo({ top: target ? target.offsetTop - box.offsetTop - 12 : box.scrollHeight, behavior: "smooth" });
-  }, [session?.messages.length, pending, session?.status]);
+  }, [session?.messages.length, pending, session?.status, caption?.text, listener.interim]);
 
   if (!session || !settings) {
     return <div className="page center">{error ? <p className="alert">{error} <button className="link" onClick={() => location.reload()}>Try again</button></p> : <p className="muted">Starting Vita…</p>}</div>;
@@ -264,6 +272,12 @@ export function Patient() {
   const urgent = session.status === "urgent";
   const voiceOn = call !== "off" || listener.listening || conversing || speaking;
   const lastMessage = session.messages.at(-1);
+  // Words still being heard: from the browser while it waits, or from the live call.
+  const hearing = listener.listening ? listener.interim : caption && captionVisible(caption, session.messages) ? caption.text : "";
+
+  // A first half already saved is about to be replaced by the whole sentence; don't show it twice.
+  const halfSaved = (m: { role: string; text: string; at: string }) =>
+    Boolean(caption && hearing) && m.role === "patient" && Date.parse(m.at) >= caption!.startedAt - 1000 && extendsSpeech(hearing, m.text);
 
   return (
     <div className="page intake">
@@ -283,12 +297,17 @@ export function Patient() {
         </header>
 
         <div className="transcript" ref={transcript} role="log" aria-live="polite">
-          {session.messages.map((m) => (
+          {session.messages.filter((m) => !halfSaved(m)).map((m) => (
             <div key={m.id} className={`bubble ${m.role}${m.urgent ? " urgent" : ""}`}>
               <p>{m.text}</p>
               {m.inputMode === "voice" && <small>spoken</small>}
             </div>
           ))}
+          {hearing && (
+            <div className="bubble patient hearing" aria-live="off">
+              <p>{hearing} <span className="dots" aria-label="still listening"><i /><i /><i /></span></p>
+            </div>
+          )}
           {pending && <div className="bubble patient"><p>{pending}</p></div>}
           {busy && pending && <div className="bubble assistant typing" aria-label="Vita is thinking"><i /><i /><i /></div>}
 
@@ -351,8 +370,8 @@ export function Patient() {
           </button>
           <input
             aria-label="Type your message"
-            value={listener.listening ? listener.interim : draft}
-            placeholder={listener.listening ? "Listening… speak now" : "Type here, or tap the microphone to talk"}
+            value={listener.listening ? "" : draft}
+            placeholder={listener.listening ? "Listening… take your time" : "Type here, or tap the microphone to talk"}
             readOnly={listener.listening}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={1000}
@@ -362,7 +381,8 @@ export function Patient() {
         </form>
         <p className="consent">
           Vita is an AI intake assistant, not a doctor: it does not diagnose or prescribe. This is a demonstration, so use fictional details only.{" "}
-          {agora ? "Voice is processed by Agora and its speech partners." : "Voice uses your browser's speech service."} In an emergency, call 911. By sending a message you agree to this.
+          {agora ? "Voice is processed by Agora and its speech partners." : "Voice uses your browser's speech service."}{" "}
+          {backups.length > 0 && `If the local AI model can't answer, your message may be sent to ${backups.join(" or ")}. `}In an emergency, call 911. By sending a message you agree to this.
         </p>
       </section>
 

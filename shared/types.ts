@@ -146,7 +146,7 @@ export interface Session {
 }
 
 export interface Health {
-  ai: { provider: "builtin" | "external"; model: string; configured: boolean; lastError?: string };
+  ai: { provider: "builtin" | "external"; model: string; configured: boolean; backups: string[]; lastError?: string };
   agora: { configured: boolean; missing: string[] };
   webhook: { configured: boolean };
 }

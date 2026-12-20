@@ -1,10 +1,20 @@
 // Agora RTC client: publishes the microphone and plays the agent's voice.
 // The SDK is large, so it is only downloaded when a call actually starts.
+import type { IAgoraRTCClient } from "agora-rtc-sdk-ng";
+import { openSpeech } from "../../../shared/speech.ts";
 import { api } from "../api.ts";
 
 export interface LiveCall { hangUp(): Promise<void> }
 
-export async function startAgoraCall(sessionId: string, onEnded: (reason: string) => void): Promise<LiveCall> {
+export interface CallEvents {
+  /** The patient's words as Agora hears them, updated while they speak. */
+  onHeard(text: string, turn: number): void;
+  /** Vita has started answering, so the patient's turn is over. */
+  onReply(): void;
+  onEnded(reason: string): void;
+}
+
+export async function startAgoraCall(sessionId: string, events: CallEvents): Promise<LiveCall> {
   if (!window.isSecureContext) throw new Error("The microphone needs http://localhost or a secure https address.");
   const { default: AgoraRTC } = await import("agora-rtc-sdk-ng");
 
@@ -23,15 +33,18 @@ export async function startAgoraCall(sessionId: string, onEnded: (reason: string
 
   const client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
   let over = false;
+  let captions: { unsubscribe(): void; destroy(): void } | undefined;
   const hangUp = async () => {
     if (over) return;
     over = true;
     AgoraRTC.onMicrophoneChanged = undefined;
+    captions?.unsubscribe();
+    captions?.destroy();
     mic.close();
     await client.leave().catch(() => {});
     await api.stopVoice(sessionId).catch(() => {});
   };
-  const end = (reason: string) => { if (!over) void hangUp().then(() => onEnded(reason)); };
+  const end = (reason: string) => { if (!over) void hangUp().then(() => events.onEnded(reason)); };
 
   client.on("user-published", async (user, mediaType) => {
     await client.subscribe(user, mediaType);
@@ -51,10 +64,39 @@ export async function startAgoraCall(sessionId: string, onEnded: (reason: string
   try {
     const call = await api.startVoice(sessionId);
     await client.join(call.appId, call.channel, call.token, call.uid);
+    captions = await showCaptions(client, call.channel, events).catch((error) => {
+      console.warn("Live captions are unavailable:", error);
+      return undefined; // The conversation itself still works.
+    });
     await client.publish([mic]);
   } catch (error) {
     await hangUp();
     throw error;
   }
   return { hangUp };
+}
+
+/** Reads the transcript Agora sends over the call's data stream. */
+async function showCaptions(client: IAgoraRTCClient, channel: string, events: CallEvents) {
+  const { AgoraVoiceAI, AgoraVoiceAIEvents, TurnStatus } = await import("agora-agent-client-toolkit");
+  const toolkit = await AgoraVoiceAI.init({ rtcEngine: client });
+  let last = "";
+  toolkit.on(AgoraVoiceAIEvents.TRANSCRIPT_UPDATED, (items) => {
+    // The toolkit sends the whole history every time.
+    const history = items.map((item) => ({
+      patient: (item.metadata as { object?: string } | null)?.object === "user.transcription",
+      turn: item.turn_id,
+      text: item.text,
+      interrupted: item.status === TurnStatus.INTERRUPTED,
+    }));
+    const newest = history.at(-1);
+    const heard = openSpeech(history);
+    const key = JSON.stringify([newest?.patient, heard]);
+    if (!newest || key === last) return;
+    last = key;
+    if (heard && newest.patient) events.onHeard(heard.text, heard.turn);
+    else if (!newest.patient && !newest.interrupted) events.onReply();
+  });
+  toolkit.subscribeMessage(channel);
+  return toolkit;
 }
