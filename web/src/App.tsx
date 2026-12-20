@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Dashboard } from "./pages/Dashboard.tsx";
+import { Developers } from "./pages/Developers.tsx";
 import { Patient } from "./pages/Patient.tsx";
 import { ReportPage } from "./pages/Report.tsx";
+import { Settings } from "./pages/Settings.tsx";
 
 const NAV = [
   { path: "", label: "Patient assistant" },
@@ -44,7 +46,7 @@ export function App() {
         </header>
       )}
       <main>
-        {page === "dashboard" ? <Dashboard /> : page === "report" ? <ReportPage key={param} id={param} /> : <Patient />}
+        {page === "dashboard" ? <Dashboard /> : page === "report" ? <ReportPage key={param} id={param} /> : page === "settings" ? <Settings /> : page === "developers" ? <Developers /> : <Patient />}
       </main>
     </div>
   );

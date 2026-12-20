@@ -360,7 +360,7 @@ export function Patient() {
           <button className="button primary" type="submit" disabled={busy || !draft.trim()}>Send</button>
         </form>
         <p className="consent">
-          Vita is an AI intake assistant, not a doctor: it does not diagnose or prescribe. This is a demonstration, so use fictional details only.
+          Vita is an AI intake assistant, not a doctor: it does not diagnose or prescribe. This is a demonstration, so use fictional details only.{" "}
           {agora ? "Voice is processed by Agora and its speech partners." : "Voice uses your browser's speech service."} In an emergency, call 911. By sending a message you agree to this.
         </p>
       </section>
