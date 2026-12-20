@@ -12,6 +12,9 @@ export function createLlm(env: NodeJS.ProcessEnv): LlmProvider | undefined {
   const model = env.AI_MODEL?.trim();
   if (!baseUrl || !model) return undefined;
   const timeout = Number(env.AI_TIMEOUT_MS) || 20000;
+  // "Thinking" models spend the whole reply budget reasoning unless told not to.
+  // Off by default for Ollama; other services only get the setting if you set it.
+  const effort = env.AI_REASONING_EFFORT?.trim() || (baseUrl.includes(":11434") ? "none" : undefined);
   return {
     model,
     async complete(messages) {
@@ -21,7 +24,7 @@ export function createLlm(env: NodeJS.ProcessEnv): LlmProvider | undefined {
           "content-type": "application/json",
           ...(env.AI_API_KEY ? { authorization: `Bearer ${env.AI_API_KEY}` } : {}),
         },
-        body: JSON.stringify({ model, messages, temperature: 0.3, max_tokens: 300, response_format: { type: "json_object" } }),
+        body: JSON.stringify({ model, messages, temperature: 0.3, max_tokens: 300, response_format: { type: "json_object" }, reasoning_effort: effort }),
         signal: AbortSignal.timeout(timeout),
       });
       if (!response.ok) throw new Error(`AI service returned HTTP ${response.status}`);
