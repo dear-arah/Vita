@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { Dashboard } from "./pages/Dashboard.tsx";
 import { Patient } from "./pages/Patient.tsx";
+import { ReportPage } from "./pages/Report.tsx";
 
 const NAV = [
   { path: "", label: "Patient assistant" },
@@ -27,7 +29,7 @@ export const Logo = () => (
 );
 
 export function App() {
-  const [page = ""] = useRoute();
+  const [page = "", param = ""] = useRoute();
   const embedded = new URLSearchParams(window.location.search).has("embed");
   return (
     <div className={embedded ? "app embedded" : "app"}>
@@ -42,7 +44,7 @@ export function App() {
         </header>
       )}
       <main>
-        <Patient />
+        {page === "dashboard" ? <Dashboard /> : page === "report" ? <ReportPage key={param} id={param} /> : <Patient />}
       </main>
     </div>
   );
