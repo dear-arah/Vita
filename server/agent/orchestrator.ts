@@ -182,6 +182,11 @@ function toReview(session: Session, lead: string) {
 
 function escalate(session: Session, rules: { id: string; label: string; level: "emergency" | "crisis" }[], statement: string) {
   for (const rule of rules) session.safetyEvents.push(safetyEvent(rule, statement));
+  // The clinician needs to see what was said, even though the intake stops here.
+  if (!rules.some((r) => r.id === "screening-yes")) {
+    record(session, extract(statement), statement, false);
+    if (!session.fields.chiefComplaint) setField(session.fields, "chiefComplaint", { value: tidy(statement), origin: "patient", evidence: statement });
+  }
   session.status = "urgent";
   session.asking = undefined;
   session.pendingConfirm = undefined;

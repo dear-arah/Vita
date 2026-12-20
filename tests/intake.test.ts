@@ -184,3 +184,11 @@ test("mentioning another symptom is not recorded as the location", async () => {
   assert.equal(s.asking, "location");
   assert.match(s.fields.associated!.value, /nausea/i);
 });
+
+test("an urgent first message is still recorded for the clinician", async () => {
+  const service = setup();
+  const s = await talk(service, ["I have chest pain and it's hard to breathe"]);
+  assert.match(s.fields.chiefComplaint!.value, /chest pain/);
+  const section = s.report!.sections.find((x) => x.id === "chiefComplaint")!;
+  assert.match(section.items[0]!.value, /chest pain/);
+});
