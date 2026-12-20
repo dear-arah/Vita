@@ -25,7 +25,7 @@ const ERRORS: Record<string, string> = {
   "service-not-allowed": "This browser doesn't allow speech recognition here. You can keep typing.",
   "audio-capture": "No microphone was found. Plug one in or check your sound settings, or keep typing.",
   network: "The browser's speech service can't be reached (it needs internet). You can keep typing.",
-  "language-not-supported": "This browser doesn't support that voice language. Change it in Agent settings, or keep typing.",
+  "language-not-supported": "This browser doesn't support that voice language. Change it in Configuration, or keep typing.",
 };
 
 /** `onSilent` runs when listening ends without hearing anything (error or silence). */

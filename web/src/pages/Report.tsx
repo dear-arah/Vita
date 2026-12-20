@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import type { ReportItem, Session } from "../../../shared/types.ts";
 import { api } from "../api.ts";
+import { Icon } from "../ui.tsx";
 
 export const STATUS_LABELS: Record<Session["status"], [string, string]> = {
   intake: ["In progress", ""],
-  review: ["Awaiting patient review", "warn"],
+  review: ["Patient reviewing", "warn"],
   completed: ["Completed", "ok"],
   urgent: ["Urgent flag", "bad"],
 };
@@ -12,15 +13,18 @@ export const STATUS_LABELS: Record<Session["status"], [string, string]> = {
 export const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
+// Reports saved by earlier versions keep their original wording; show the current one.
+const wording = (label: string) => label.replace(/^Demonstration rules$/, "Screening rules").replace("(simulated safety event)", "(safety flag)");
+
 function Item({ item }: { item: ReportItem }) {
   const empty = item.value === "Not collected" || item.value === "Not answered";
   return (
     <div className="item">
-      <dt>{item.label}</dt>
+      <dt>{wording(item.label)}</dt>
       <dd className={empty ? "muted" : ""}>
         {item.value}{" "}
         {item.uncertain && <em className="tag warn">uncertain</em>}
-        {item.origin && <em className="tag">{item.origin === "patient" ? "patient answer" : "AI-extracted"}</em>}
+        {item.origin === "ai" && <em className="tag">AI-extracted</em>}
       </dd>
     </div>
   );
@@ -31,7 +35,7 @@ function Transcript({ session }: { session: Session }) {
     <details className="card block no-print" open={!session.report}>
       <summary>Conversation transcript ({session.messages.length} messages)</summary>
       {session.messages.map((m) => (
-        <p key={m.id} className="line"><b>{m.role === "patient" ? "Patient" : "Assistant"}</b> {m.text}</p>
+        <p key={m.id} className="line"><b>{m.role === "patient" ? "Patient" : "Assistant"}</b><span>{m.text}</span></p>
       ))}
     </details>
   );
@@ -45,7 +49,7 @@ export function ReportPage({ id }: { id: string }) {
     api.session(id).then(setSession).catch((e) => setError(e.message));
   }, [id]);
 
-  if (error) return <div className="page center"><p className="alert">{error}</p><a className="button" href="#/dashboard">Back to provider demo</a></div>;
+  if (error) return <div className="page center"><p className="alert">{error}</p><a className="button" href="#/dashboard">Back to intakes</a></div>;
   if (!session) return <div className="page center"><p className="muted">Loading report…</p></div>;
 
   const report = session.report;
@@ -59,15 +63,25 @@ export function ReportPage({ id }: { id: string }) {
     URL.revokeObjectURL(link.href);
   };
 
+  const glance = ([
+    ["Patient", [session.fields.name?.value, session.fields.age && `age ${session.fields.age.value}`].filter(Boolean).join(", ")],
+    ["Chief complaint", session.fields.chiefComplaint?.value],
+    ["Since", session.fields.onset?.value ?? session.fields.duration?.value],
+    ["Severity", session.fields.severity?.value],
+  ] as const).filter((entry) => entry[1]);
+  const summary = glance.length > 0 && (
+    <dl className="glance">{glance.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
+  );
+
   return (
     <div className="page narrow">
       <div className="toolbar no-print">
-        <a className="button" href="#/dashboard">← Provider demo</a>
-        <a className="button" href="#/">Patient assistant</a>
+        <a className="button" href="#/dashboard"><Icon name="back" size={18} />Intakes</a>
+        <span className="spacer" />
         {report && (
           <>
-            <button className="button" onClick={download}>Download JSON</button>
-            <button className="button primary" onClick={() => window.print()}>Print or save as PDF</button>
+            <button className="button" onClick={download}><Icon name="download" size={18} />JSON</button>
+            <button className="button primary" onClick={() => window.print()}><Icon name="print" size={18} />Print / PDF</button>
           </>
         )}
       </div>
@@ -88,10 +102,11 @@ export function ReportPage({ id }: { id: string }) {
               <em className="tag warn">Clinician review required</em>
             </div>
           </header>
-          <p className="disclaimer">Demonstration only, with fictional data. Patient-reported information, not a diagnosis or a validated triage result.</p>
           {report.safetyStatus === "urgent-flag-raised" && (
-            <p className="urgent-banner" role="alert">A demonstration warning-sign rule was matched. See safety screening observations.</p>
+            <p className="urgent-banner" role="alert"><Icon name="alert" />A warning sign was reported. Read the safety screening observations first.</p>
           )}
+          {summary}
+          <p className="note">Patient-reported information, not a diagnosis or a validated triage result. “AI-extracted” marks details interpreted from free text.</p>
           <div className="sections">
             {report.sections.map((section) => (
               <section key={section.id} className={section.id === "safety" && report.safetyStatus === "urgent-flag-raised" ? "flag" : ""}>
@@ -115,7 +130,9 @@ export function ReportPage({ id }: { id: string }) {
             </div>
             <em className={`tag ${statusTone}`}>{statusText}</em>
           </header>
-          <p>The report is created when the patient reviews and confirms the summary.</p>
+          {session.status === "urgent" && <p className="urgent-banner" role="alert"><Icon name="alert" />A warning sign was reported. The routine questions stopped.</p>}
+          {summary}
+          <p className="note">The report is created when the patient reviews and confirms their answers.</p>
           <dl>
             {Object.entries(session.fields).map(([key, field]) => (
               <Item key={key} item={{ label: key.replace(/([A-Z])/g, " $1").toLowerCase(), value: field.value, origin: field.origin, uncertain: field.uncertain }} />

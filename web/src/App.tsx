@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { Dashboard } from "./pages/Dashboard.tsx";
 import { Developers } from "./pages/Developers.tsx";
+import { Home } from "./pages/Home.tsx";
 import { Patient } from "./pages/Patient.tsx";
 import { ReportPage } from "./pages/Report.tsx";
 import { Settings } from "./pages/Settings.tsx";
+import { Icon, Logo, thumb } from "./ui.tsx";
 
 const NAV = [
-  { path: "", label: "Patient", more: " assistant" },
-  { path: "dashboard", label: "Provider", more: " demo" },
-  { path: "settings", label: "Settings", more: "" },
-  { path: "developers", label: "Developers", more: "" },
-];
+  { path: "intake", label: "Patient", icon: "person" },
+  { path: "dashboard", label: "Provider", icon: "inbox" },
+  { path: "configuration", label: "Configuration", icon: "sliders" },
+  { path: "developers", label: "Developers", icon: "code" },
+] as const;
 
 function useRoute() {
   const read = () => window.location.hash.replace(/^#\/?/, "").split("/");
@@ -23,30 +25,28 @@ function useRoute() {
   return route;
 }
 
-export const Logo = () => (
-  <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="8" fill="var(--brand)" />
-    <path d="M5 17h5l3-7 5 13 3-6h6" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
 export function App() {
   const [page = "", param = ""] = useRoute();
   const embedded = new URLSearchParams(window.location.search).has("embed");
+  // The website widget opens straight into the intake. "settings" is the old address of Configuration.
+  const route = embedded ? "intake" : page === "settings" ? "configuration" : page;
+  // A report belongs to the provider's side.
+  const section = route === "report" ? "dashboard" : route;
+  const active = NAV.findIndex((item) => item.path === section);
   return (
-    <div className={embedded ? "app embedded" : "app"}>
+    <div className={`app route-${route || "home"}${embedded ? " embedded" : ""}`}>
       {!embedded && (
         <header className="topbar">
-          <a className="brand" href="#/"><Logo /><span>Vita</span><em>Demo</em></a>
-          <nav aria-label="Main">
+          <a className="brand" href="#/" aria-label="Vita home"><Logo /><span>Vita</span></a>
+          <nav aria-label="Main" className={active < 0 ? "segmented none" : "segmented"} style={thumb(NAV.length, active)}>
             {NAV.map((item) => (
-              <a key={item.path} href={`#/${item.path}`} aria-current={page === item.path ? "page" : undefined}>{item.label}<span className="more">{item.more}</span></a>
+              <a key={item.path} href={`#/${item.path}`} aria-current={section === item.path ? "page" : undefined}><Icon name={item.icon} size={22} /><span>{item.label}</span></a>
             ))}
           </nav>
         </header>
       )}
       <main>
-        {page === "dashboard" ? <Dashboard /> : page === "report" ? <ReportPage key={param} id={param} /> : page === "settings" ? <Settings /> : page === "developers" ? <Developers /> : <Patient />}
+        {route === "intake" ? <Patient /> : route === "dashboard" ? <Dashboard /> : route === "report" ? <ReportPage key={param} id={param} /> : route === "configuration" ? <Settings /> : route === "developers" ? <Developers /> : <Home />}
       </main>
     </div>
   );
