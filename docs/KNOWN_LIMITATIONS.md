@@ -11,7 +11,7 @@
 
 - The built-in assistant understands English and a few Filipino symptom words, from a limited symptom list. Anything else is kept as the patient's own words.
 - It can misread complex sentences. The review step exists for this.
-- An optional AI model has not been tested with a real model yet.
+- The optional AI model has had only a short trial with `qwen3.5:2b` (a few fictional turns). It adds several seconds per reply, and unusable replies are swapped for built-in ones.
 
 ## Voice
 

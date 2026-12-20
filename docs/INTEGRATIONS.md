@@ -37,7 +37,7 @@ ollama pull qwen3.5:2b-q4_K_M
 
 3. In `.env` set `AI_BASE_URL=http://localhost:11434/v1` and `AI_MODEL=qwen3.5:2b-q4_K_M`, then restart Vita. Vita turns the model's "thinking" off for Ollama.
 
-If the model is slow or off, Vita carries on with its built-in assistant. Replies can take several seconds on older computers without a graphics processor. Vita's connection has been tested against a stand-in service, not yet against a real Ollama model.
+If the model is slow or off, Vita carries on with its built-in assistant. Replies can take several seconds on older computers without a graphics processor. On a 4-core Intel MacBook with 16 GB, `qwen3.5:2b-q4_K_M` took about 3 to 6 seconds per reply, longer for the first one after a pause.
 
 Other OpenAI-compatible services work with the same three settings. Check their current price and data terms first.
 
