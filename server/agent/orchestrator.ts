@@ -75,7 +75,8 @@ function record(session: Session, found: Extraction, text: string, correcting: b
     // Keep what the patient already confirmed or said, unless they are changing it.
     if (existing && !correcting && id !== session.asking && (existing.verified || existing.value === value.value)) continue;
     if (existing?.value !== value.value) changed.push(id);
-    setField(f, id, value);
+    // A detail given in direct reply to our question is the patient's own answer.
+    setField(f, id, id === session.asking ? { ...value, origin: "patient" } : value);
   }
 
   if (found.denied.length) {
