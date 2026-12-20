@@ -71,16 +71,16 @@ export function Developers() {
     <div className="page narrow">
       <div className="heading">
         <div>
-          <h1>Developer preview</h1>
-          <p className="muted">How Vita plugs into a clinic's existing website or system. This demo API has no authentication and runs only on this computer.</p>
+          <h1>Developers</h1>
+          <p className="muted">Add Vita to a clinic website or system. The API has no sign-in, so keep it on this computer.</p>
         </div>
       </div>
 
-      <section className="card block">
-        <h2>Integration status</h2>
+      <section className="card block statuses">
+        <h2>Status</h2>
         <dl>
           {statuses.map(([name, ok, text]) => (
-            <div key={name} className="item"><dt>{name}</dt><dd><em className={`tag ${ok ? "ok" : "warn"}`}>{ok ? "on" : "off"}</em> {text}</dd></div>
+            <div key={name} className="item"><dt>{name}</dt><dd><em className={`tag ${ok ? "ok" : "warn"}`}>{ok ? "On" : "Off"}</em> {text}</dd></div>
           ))}
         </dl>
       </section>
@@ -89,20 +89,16 @@ export function Developers() {
         <h2>Website widget</h2>
         <p>One line adds the assistant to any page.</p>
         <Code>{`<script src="${origin}/widget.js" defer></script>`}</Code>
-        <a className="button" href="/widget-demo.html" target="_blank" rel="noreferrer">Open the widget on a sample clinic page</a>
+        <a className="button" href="/widget-preview.html" target="_blank" rel="noreferrer">Preview on a clinic website</a>
       </section>
 
       <section className="card block">
         <h2>REST API</h2>
-        <div className="table-wrap">
-          <table>
-            <tbody>
-              {ENDPOINTS.map(([method, path, about]) => (
-                <tr key={method + path}><td><em className="tag ok">{method}</em></td><td><code>{path}</code></td><td>{about}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="endpoints">
+          {ENDPOINTS.map(([method, path, about]) => (
+            <li key={method + path}><em className="tag ok">{method}</em><code>{path}</code><span className="muted">{about}</span></li>
+          ))}
+        </ul>
         <h3>Example request</h3>
         <Code>{`curl -X POST ${origin}/api/sessions
 

@@ -112,7 +112,7 @@ export interface Report {
   id: string;
   sessionId: string;
   generatedAt: string;
-  demonstrationOnly: true;
+  notClinicallyValidated: true;
   organizationName: string;
   agentName: string;
   sections: { id: ReportSectionId; title: string; items: ReportItem[]; text?: string }[];

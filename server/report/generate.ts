@@ -31,8 +31,8 @@ export function generateReport(session: Session, config: AgentConfig, verified: 
     .map((id) => ({ label: `${FIELD_LABELS[id]} (uncertain)`, value: session.fields[id]!.value, uncertain: true }));
 
   const safety: ReportItem[] = session.safetyEvents.length
-    ? session.safetyEvents.map((e) => ({ label: `${e.label} (simulated safety event)`, value: `Patient said: “${e.statement}”` }))
-    : [{ label: "Demonstration rules", value: "No warning-sign rule matched. This does not mean the patient is safe." }];
+    ? session.safetyEvents.map((e) => ({ label: `${e.label} (safety flag)`, value: `Patient said: “${e.statement}”` }))
+    : [{ label: "Screening rules", value: "No warning-sign rule matched. This does not mean the patient is safe." }];
   if (session.fields.redFlagCheck) safety.push(item("redFlagCheck"));
 
   const content: Record<ReportSectionId, { items: ReportItem[]; text?: string }> = {
@@ -61,7 +61,7 @@ export function generateReport(session: Session, config: AgentConfig, verified: 
     id: session.report?.id ?? `VITA-${session.id.slice(0, 8).toUpperCase()}`,
     sessionId: session.id,
     generatedAt: now,
-    demonstrationOnly: true,
+    notClinicallyValidated: true,
     organizationName: config.organizationName,
     agentName: config.agentName,
     sections: order.filter((id) => wanted.has(id)).map((id) => ({ id, title: REPORT_SECTION_LABELS[id], ...content[id] })),

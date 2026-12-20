@@ -39,7 +39,7 @@ export function Settings() {
       });
       setData(next);
       setForm(next.config);
-      setStatus({ ok: true, text: "Saved. New conversations use these settings." });
+      setStatus({ ok: true, text: "Saved. New conversations use this configuration." });
     } catch (e) {
       setStatus({ ok: false, text: (e as Error).message });
     }
@@ -49,19 +49,19 @@ export function Settings() {
     <form className="page narrow" onSubmit={save}>
       <div className="heading">
         <div>
-          <h1>Agent settings</h1>
-          <p className="muted">How a healthcare organisation would shape its own assistant.</p>
+          <h1>Configuration</h1>
+          <p className="muted">Name, voice, questions and safety rules for your assistant.</p>
         </div>
       </div>
 
-      <section className="card block fields">
+      <section className="card block stack">
         <h2>Identity</h2>
         <label>Agent name<input value={form.agentName} maxLength={40} required onChange={(e) => set({ agentName: e.target.value })} /></label>
-        <label>Organisation name<input value={form.organizationName} maxLength={80} required onChange={(e) => set({ organizationName: e.target.value })} /></label>
+        <label>Organization name<input value={form.organizationName} maxLength={80} required onChange={(e) => set({ organizationName: e.target.value })} /></label>
         <label>Welcome message<textarea rows={3} maxLength={300} required value={form.welcomeMessage} onChange={(e) => set({ welcomeMessage: e.target.value })} /></label>
       </section>
 
-      <section className="card block fields">
+      <section className="card block stack">
         <h2>Language and browser voice</h2>
         <label>Language
           <select value={form.language} onChange={(e) => set({ language: e.target.value as AgentConfig["language"] })}>
@@ -79,14 +79,14 @@ export function Settings() {
         <label>Speaking speed ({form.speechRate.toFixed(1)}×)
           <input type="range" min={0.7} max={1.5} step={0.1} value={form.speechRate} onChange={(e) => set({ speechRate: Number(e.target.value) })} />
         </label>
-        <label className="check"><input type="checkbox" checked={form.speakReplies} onChange={(e) => set({ speakReplies: e.target.checked })} />Read replies aloud during voice conversations</label>
-        <button type="button" className="button small" disabled={!canSpeak} onClick={() => speak(form.welcomeMessage, { language: form.language, voiceName: form.voiceName, rate: form.speechRate }, () => {})}>Preview voice</button>
-        <p className="muted small">Agora calls use an Agora-managed English voice.</p>
+        <label className="switch-row">Read replies aloud during voice conversations<input type="checkbox" role="switch" checked={form.speakReplies} onChange={(e) => set({ speakReplies: e.target.checked })} /></label>
+        <button type="button" className="button small" disabled={!canSpeak} onClick={() => speak(form.welcomeMessage, { language: form.language, voiceName: form.voiceName, rate: form.speechRate }, () => {})}>Play voice sample</button>
+        <p className="muted small">Live calls through Agora use an English voice managed by Agora.</p>
       </section>
 
       <section className="card block">
         <h2>Intake workflow</h2>
-        <label className="fields">Workflow
+        <label className="stack">Workflow
           <select
             value={form.workflow}
             onChange={(e) => {
@@ -98,11 +98,11 @@ export function Settings() {
           </select>
         </label>
         <h3>Information to collect</h3>
-        <div className="checks">
+        <div className="switches">
           {options.workflows[form.workflow].fields.map((field) => (
-            <label key={field} className="check">
-              <input type="checkbox" disabled={LOCKED.includes(field)} checked={LOCKED.includes(field) || form.requiredFields.includes(field)} onChange={() => set({ requiredFields: toggle(form.requiredFields, field) })} />
-              {options.fieldLabels[field]}{LOCKED.includes(field) && <em className="tag">always</em>}
+            <label key={field} className="switch-row">
+              <span>{options.fieldLabels[field]} {LOCKED.includes(field) && <em className="tag">always on</em>}</span>
+              <input type="checkbox" role="switch" disabled={LOCKED.includes(field)} checked={LOCKED.includes(field) || form.requiredFields.includes(field)} onChange={() => set({ requiredFields: toggle(form.requiredFields, field) })} />
             </label>
           ))}
         </div>
@@ -110,27 +110,27 @@ export function Settings() {
 
       <section className="card block">
         <h2>Report sections</h2>
-        <div className="checks">
+        <div className="switches">
           {(Object.entries(options.reportSections) as [ReportSectionId, string][]).map(([id, title]) => (
-            <label key={id} className="check">
-              <input type="checkbox" disabled={LOCKED_SECTIONS.includes(id)} checked={LOCKED_SECTIONS.includes(id) || form.reportSections.includes(id)} onChange={() => set({ reportSections: toggle(form.reportSections, id) })} />
-              {title}{LOCKED_SECTIONS.includes(id) && <em className="tag">always</em>}
+            <label key={id} className="switch-row">
+              <span>{title} {LOCKED_SECTIONS.includes(id) && <em className="tag">always on</em>}</span>
+              <input type="checkbox" role="switch" disabled={LOCKED_SECTIONS.includes(id)} checked={LOCKED_SECTIONS.includes(id) || form.reportSections.includes(id)} onChange={() => set({ reportSections: toggle(form.reportSections, id) })} />
             </label>
           ))}
         </div>
       </section>
 
       <section className="card block">
-        <h2>Demonstration safety rules</h2>
-        <p className="disclaimer">Examples for demonstration only. They are not clinically validated triage. A clinician must define the real protocol.</p>
+        <h2>Safety rules</h2>
+        <p className="note">Example rules, not clinically validated. A clinician must define your protocol before patient use.</p>
         <h3>Built-in rules (always on)</h3>
         <ul className="rules">{options.coreRules.map((r) => <li key={r.id}>{r.label} <em className="tag bad">{r.level}</em></li>)}</ul>
-        <h3>Your organisation's extra rules</h3>
+        <h3>Your extra rules</h3>
         {rules.map((rule, i) => (
           <div key={i} className="rule">
             <input aria-label="Rule name" placeholder="Rule name" value={rule.label} onChange={(e) => editRule(i, { label: e.target.value })} />
             <input aria-label="Trigger phrases" placeholder="Trigger phrases, separated by commas" value={rule.phrases.join(",")} onChange={(e) => editRule(i, { phrases: e.target.value.split(",") })} />
-            <label className="check"><input type="checkbox" checked={rule.enabled} onChange={(e) => editRule(i, { enabled: e.target.checked })} />On</label>
+            <input type="checkbox" role="switch" aria-label="Rule on" checked={rule.enabled} onChange={(e) => editRule(i, { enabled: e.target.checked })} />
             <button type="button" className="button small" onClick={() => set({ customRules: rules.filter((_, j) => j !== i) })}>Remove</button>
           </div>
         ))}
@@ -138,7 +138,7 @@ export function Settings() {
       </section>
 
       <div className="savebar">
-        <button className="button primary" type="submit">Save settings</button>
+        <button className="button primary" type="submit">Save changes</button>
         {status && <span role="status" className={status.ok ? "tag ok" : "tag bad"}>{status.text}</span>}
       </div>
     </form>

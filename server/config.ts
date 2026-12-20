@@ -3,7 +3,7 @@ import { ALWAYS_REQUIRED, WORKFLOWS } from "./agent/questions.ts";
 
 export const DEFAULT_CONFIG: AgentConfig = {
   agentName: "Vita",
-  organizationName: "Sampaguita Community Clinic (demo)",
+  organizationName: "Sampaguita Community Clinic",
   welcomeMessage: "Hi, I'm Vita. I'll help you get ready for your consultation. In your own words, what's been bothering you?",
   language: "en-PH",
   voiceName: "",
