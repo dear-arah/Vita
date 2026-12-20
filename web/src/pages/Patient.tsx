@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { AgentConfig, FieldId, Session } from "../../../shared/types.ts";
 import { api, ApiError, type ConfigResponse } from "../api.ts";
+import { startAgoraCall, type LiveCall } from "../voice/agora.ts";
 import { canListen, speak, stopSpeaking, useListener } from "../voice/speech.ts";
 
 const STORAGE_KEY = "vita.sessionId";
@@ -101,6 +102,10 @@ export function Patient() {
   const [speaking, setSpeaking] = useState(false);
   const [muted, setMuted] = useState<boolean>();
   const [panelOpen, setPanelOpen] = useState(false);
+  const [agora, setAgora] = useState(false);
+  const [call, setCall] = useState<"off" | "connecting" | "live">("off");
+  const [notice, setNotice] = useState("");
+  const live = useRef<LiveCall | null>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const conversingRef = useRef(false);
   conversingRef.current = conversing;
@@ -113,7 +118,15 @@ export function Patient() {
     setSession(next);
   };
 
+  const endCall = useCallback(() => {
+    void live.current?.hangUp();
+    live.current = null;
+    setCall("off");
+  }, []);
+
   const startNew = useCallback(async () => {
+    endCall();
+    setNotice("");
     stopSpeaking();
     setConversing(false);
     setSpeaking(false);
@@ -121,17 +134,36 @@ export function Patient() {
     setError("");
     try { keep(await api.createSession()); }
     catch (e) { setError((e as Error).message); }
-  }, []);
+  }, [endCall]);
 
   useEffect(() => {
     api.config().then(setSettings).catch((e) => setError(e.message));
+    api.health().then((h) => setAgora(h.agora.configured)).catch(() => {});
     const stored = sessionStorage.getItem(STORAGE_KEY);
     if (!stored) void startNew();
     else api.session(stored).then(setSession).catch(() => startNew());
-    return stopSpeaking;
-  }, [startNew]);
+    return () => { stopSpeaking(); endCall(); };
+  }, [startNew, endCall]);
 
-  const listener = useListener(config?.language ?? "en-PH", (text, confidence) => void send(text, "voice", confidence));
+  // During an Agora call the server records each turn; refresh to show the transcript.
+  const sessionId = session?.id;
+  useEffect(() => {
+    if (call !== "live" || !sessionId) return;
+    const timer = setInterval(() => {
+      api.session(sessionId).then((next) => setSession((old) => (old?.id === next.id && old.updatedAt !== next.updatedAt ? next : old))).catch(() => {});
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [call, sessionId]);
+
+  // Once the intake is over, let the goodbye play and then hang up to save minutes.
+  const finished = session?.status === "completed" || session?.status === "urgent";
+  useEffect(() => {
+    if (call !== "live" || !finished) return;
+    const timer = setTimeout(endCall, 20_000);
+    return () => clearTimeout(timer);
+  }, [call, finished, endCall]);
+
+  const listener = useListener(config?.language ?? "en-PH", (text, confidence) => void send(text, "voice", confidence), () => setConversing(false));
 
   async function send(text: string, mode: "text" | "voice", confidence?: number) {
     const message = text.trim();
@@ -179,16 +211,36 @@ export function Patient() {
     }
   }
 
+  const browserVoice = () => {
+    setConversing(true);
+    listener.start();
+  };
+
+  async function agoraVoice() {
+    if (!session) return;
+    setCall("connecting");
+    setNotice("");
+    setError("");
+    try {
+      live.current = await startAgoraCall(session.id, (reason) => { live.current = null; setCall("off"); setNotice(reason); });
+      setCall("live");
+    } catch (e) {
+      setCall("off");
+      if (!canListen) return setError((e as Error).message);
+      setNotice(`${(e as Error).message} Using your browser's voice instead.`);
+      browserVoice();
+    }
+  }
+
   const toggleMic = () => {
+    if (call !== "off") return endCall();
     if (listener.listening || conversing || speaking) {
       setConversing(false);
       listener.stop();
       stopSpeaking();
       setSpeaking(false);
-    } else {
-      setConversing(true);
-      listener.start();
-    }
+    } else if (agora) void agoraVoice();
+    else browserVoice();
   };
 
   useEffect(() => {
@@ -207,9 +259,9 @@ export function Patient() {
 
   const labels = settings.options.fieldLabels;
   const fresh = !session.messages.some((m) => m.role === "patient");
-  const state = listener.listening ? "Listening" : busy ? "Thinking" : speaking ? "Speaking" : "Ready";
+  const state = call === "connecting" ? "Connecting" : call === "live" ? "Listening" : listener.listening ? "Listening" : busy ? "Thinking" : speaking ? "Speaking" : "Ready";
   const urgent = session.status === "urgent";
-  const voiceOn = listener.listening || conversing || speaking;
+  const voiceOn = call !== "off" || listener.listening || conversing || speaking;
   const lastMessage = session.messages.at(-1);
 
   return (
@@ -272,6 +324,8 @@ export function Patient() {
           )}
         </div>
 
+        {call === "live" && <p className="alert info">Live call through Agora. Just talk. Tap the microphone to hang up.</p>}
+        {notice && <p className="alert" role="status">{notice}<button className="link" onClick={() => setNotice("")}>Dismiss</button></p>}
         {(error || listener.error) && (
           <p className="alert" role="alert">
             {error || listener.error}
@@ -307,7 +361,7 @@ export function Patient() {
         </form>
         <p className="consent">
           Vita is an AI intake assistant, not a doctor: it does not diagnose or prescribe. This is a demonstration, so use fictional details only.
-          Voice uses your browser's speech service. In an emergency, call 911. By sending a message you agree to this.
+          {agora ? "Voice is processed by Agora and its speech partners." : "Voice uses your browser's speech service."} In an emergency, call 911. By sending a message you agree to this.
         </p>
       </section>
 
