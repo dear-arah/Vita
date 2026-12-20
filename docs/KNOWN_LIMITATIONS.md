@@ -1,0 +1,38 @@
+# Known limitations
+
+## Clinical
+
+- Not a medical device. No clinical validation of any kind.
+- Warning signs are matched by wording. Unusual phrasing, typos, mis-heard speech or other languages can be missed. Silence from the rules never means a patient is safe.
+- A high pain score alone does not raise a flag. A clinician must decide such thresholds.
+- Hotline numbers (911, NCMH 1553) must be re-checked before real use.
+
+## Conversation
+
+- The built-in assistant understands English and a few Filipino symptom words, from a limited symptom list. Anything else is kept as the patient's own words.
+- It can misread complex sentences. The review step exists for this.
+- An optional AI model has not been tested with a real model yet.
+
+## Voice
+
+- Browser voice needs Chrome, Edge or Safari and internet. The browser vendor processes the audio. Firefox is not supported.
+- Real microphone use has not been tested: the automated test browser blocks it. The conversation loop was tested with simulated speech.
+- **Agora voice has never run against the real service** (no credentials). Its configuration passes the official SDK's checks and the gateway was tested with a stand-in agent.
+- Agora calls give no confidence score, so unclear words are not read back; the patient must catch them at review.
+- Agora calls are English only. Messages typed during a call are not read aloud.
+
+## Product
+
+- No sign-in, user roles, organisation separation, audit log or encryption at rest.
+- One demo organisation; settings are shared by everyone using this computer.
+- Tested at phone screen size in a desktop browser, not on a real phone. A phone's microphone would need an https address.
+- Printing to PDF uses the browser. Mobile SDKs and medical record (FHIR/HL7) connections are not built.
+
+## Required before real patients
+
+1. Authentication, authorisation and separation between organisations
+2. HTTPS, encryption, audit logging, rate limiting, backups and data retention rules
+3. Privacy and legal review, including the Philippine Data Privacy Act of 2012, and proper consent
+4. Clinician-approved protocols and clinical safety testing
+5. Data processing agreements with any speech or AI provider
+6. Production database and hosting
