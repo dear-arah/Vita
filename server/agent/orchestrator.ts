@@ -148,18 +148,21 @@ const norm = (s: string) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/\
 const AI_FIELDS: FieldId[] = ["name", "age", "onset", "duration", "location", "severity", "progression", "associated", "history", "medications", "allergies", "notes"];
 
 /**
- * Asks the model to (1) pick up details the built-in parser missed and (2) phrase the reply.
- * Both are checked: values must quote the patient, and the reply must pass the safety filter.
+ * Vita decides what to ask; the model only (1) words it and (2) picks up details the
+ * built-in parser missed. Both are checked: values must quote the patient, and the
+ * reply must pass the safety filter. One clear task keeps small local models on track.
  */
-async function askModel(session: Session, text: string, context: TurnContext) {
-  const known = Object.fromEntries(Object.entries(session.fields).map(([k, v]) => [k, v.value]));
-  const missing = session.requiredFields.filter((f) => !session.fields[f] && !session.declined.includes(f));
+async function askModel(session: Session, text: string, context: TurnContext, target: FieldId) {
+  const open = AI_FIELDS.filter((f) => !session.fields[f] && session.requiredFields.includes(f));
   const raw = await context.llm!.complete([
     {
       role: "system",
-      content: `You are ${context.config.agentName}, a patient intake assistant for ${context.config.organizationName}. You are not a doctor: never diagnose, never suggest medicines, never reassure the patient that they are safe. Respond with JSON only: {"extracted":[{"field":"<one of ${AI_FIELDS.join(",")}>","value":"<short>","quote":"<exact words copied from the patient message>"}],"asks":"<the field your question is about>","reply":"<one short empathetic acknowledgement, then exactly one question>"}. Extract only what the patient said. Ask about the first missing field that is still unanswered.`,
+      content: `You are ${context.config.agentName}, a patient intake assistant for ${context.config.organizationName}. You are not a doctor: never diagnose, never suggest medicines, never say the patient is fine. The conversation is already under way, so do not greet or introduce yourself. Answer with JSON only: {"asks":"<the field name you were given>","reply":"<a short warm acknowledgement of what the patient just said, then the question you were given, in natural words, keeping any number scale or examples it contains>","extracted":[]}. Leave "extracted" empty unless the patient's message clearly states one of the other open fields; then add {"field":"...","value":"...","quote":"<words copied from the message>"}.`,
     },
-    { role: "user", content: `Already recorded: ${JSON.stringify(known)}\nMissing, in order: ${missing.join(", ")}\nPatient message: ${JSON.stringify(text)}` },
+    {
+      role: "user",
+      content: `Patient message: ${JSON.stringify(text)}\nField: ${target}\nQuestion: ${JSON.stringify(question(target, session))}\nOther open fields: ${open.filter((f) => f !== target).join(", ") || "none"}`,
+    },
   ]);
   const json = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)) as {
     extracted?: { field?: string; value?: unknown; quote?: unknown }[]; asks?: string; reply?: unknown;
@@ -323,9 +326,10 @@ export async function takeTurn(session: Session, input: Incoming, context: TurnC
   // 7. Optional AI pass for understanding and phrasing.
   let model: { asks?: string; reply: string } | undefined;
   session.engine = "builtin";
-  if (context.llm) {
+  const target = nextField(session);
+  if (context.llm && target && target !== "redFlagCheck") {
     try {
-      model = await askModel(session, text, context);
+      model = await askModel(session, text, context, target);
       session.aiUnavailable = false;
     } catch (error) {
       session.aiUnavailable = true;
@@ -338,8 +342,7 @@ export async function takeTurn(session: Session, input: Incoming, context: TurnC
   if (!next) { toReview(session, lead); return; }
   session.asks = next === session.asking ? session.asks + 1 : 1;
   session.asking = next;
-  // The safety question is always asked word for word.
-  if (model && next !== "redFlagCheck" && model.asks === next && isSafeReply(model.reply)) {
+  if (model && model.asks === next && isSafeReply(model.reply) && model.reply.includes("?") && !/^\s*(hi|hello|good (morning|afternoon|evening))\b/i.test(model.reply)) {
     session.engine = context.llm!.model;
     say(session, model.reply);
     return;
