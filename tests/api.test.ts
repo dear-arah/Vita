@@ -93,12 +93,13 @@ test("an OpenAI-compatible AI service (such as Ollama) can phrase replies", asyn
   fake.use(express.json());
   fake.post("/v1/chat/completions", (req, res) => {
     assert.equal(req.body.model, "test-model");
+    assert.equal(req.body.reasoning_effort, "none");
     const content = JSON.stringify({ extracted: [], asks: "onset", reply: "That sounds uncomfortable. When did the headache begin?" });
     res.json({ choices: [{ message: { content } }] });
   });
   const server = await serve(fake);
   t.after(server.close);
-  const service = createService({ store: createStore(":memory:"), llm: createLlm({ AI_BASE_URL: `${server.url}/v1/`, AI_MODEL: "test-model" }) });
+  const service = createService({ store: createStore(":memory:"), llm: createLlm({ AI_BASE_URL: `${server.url}/v1/`, AI_MODEL: "test-model", AI_REASONING_EFFORT: "none" }) });
   const session = await service.sendMessage(service.createSession().id, { text: "I have a headache" });
   assert.equal(session.engine, "test-model");
   assert.equal(session.messages.at(-1)!.text, "That sounds uncomfortable. When did the headache begin?");

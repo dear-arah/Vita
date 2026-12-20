@@ -29,13 +29,13 @@ Set `WEBHOOK_URL`. Events: `intake.started`, `safety.flagged`, `report.completed
 ## Free local AI model with Ollama (optional)
 
 1. Install from <https://ollama.com/download>.
-2. Download a small model (about 2 GB):
+2. Download a small model (1.9 GB). Larger models need more memory:
 
 ```bash
-ollama pull qwen2.5:3b
+ollama pull qwen3.5:2b-q4_K_M
 ```
 
-3. In `.env` set `AI_BASE_URL=http://localhost:11434/v1` and `AI_MODEL=qwen2.5:3b`, then restart Vita.
+3. In `.env` set `AI_BASE_URL=http://localhost:11434/v1` and `AI_MODEL=qwen3.5:2b-q4_K_M`, then restart Vita. Vita turns the model's "thinking" off for Ollama.
 
 If the model is slow or off, Vita carries on with its built-in assistant. Replies can take several seconds on older computers without a graphics processor. Vita's connection has been tested against a stand-in service, not yet against a real Ollama model.
 
