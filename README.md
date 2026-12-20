@@ -79,7 +79,7 @@ Step-by-step setup: [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
 | Page won't open | Check Terminal still shows Vita running |
 | Microphone blocked | Click the icon in the browser's address bar, allow the microphone, reload |
 | Voice does nothing | Use Chrome, Edge or Safari with an internet connection, or type instead |
-| Old test conversations clutter the dashboard | **Provider demo → Clear demo data**, then restart Vita to restore the samples |
+| Old test conversations clutter the dashboard | **Provider → Delete all records**, then restart Vita to restore the samples |
 | Want to reset settings too | Stop Vita, delete the `data` folder, start again |
 
 ## Built with
@@ -88,7 +88,7 @@ TypeScript, Node.js (with its built-in SQLite database), Express, React, Vite, t
 
 ## More
 
-- [Demo guide](docs/DEMO_GUIDE.md): what to show business partners
+- [Presentation guide](docs/DEMO_GUIDE.md): what to show business partners
 - [Architecture](docs/ARCHITECTURE.md)
 - [Development](docs/DEVELOPMENT.md)
 - [Integrations](docs/INTEGRATIONS.md)
