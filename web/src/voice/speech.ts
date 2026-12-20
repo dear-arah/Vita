@@ -27,7 +27,8 @@ const ERRORS: Record<string, string> = {
   "language-not-supported": "This browser doesn't support that voice language. Change it in Agent settings, or keep typing.",
 };
 
-export function useListener(language: string, onHeard: (text: string, confidence: number) => void) {
+/** `onSilent` runs when listening ends without hearing anything (error or silence). */
+export function useListener(language: string, onHeard: (text: string, confidence: number) => void, onSilent: () => void) {
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
   const [error, setError] = useState("");
@@ -71,7 +72,7 @@ export function useListener(language: string, onHeard: (text: string, confidence
       if (active.current !== recognition) return;
       active.current = null;
       setListening(false);
-      if (!heard) setInterim("");
+      if (!heard) { setInterim(""); onSilent(); }
     };
     active.current = recognition;
     try {

@@ -46,6 +46,8 @@ export const api = {
     request<Session>("POST", `/api/sessions/${id}/messages`, { text, inputMode, confidence }),
   updateFields: (id: string, fields: Partial<Record<FieldId, string>>) => request<Session>("PATCH", `/api/sessions/${id}/fields`, { fields }),
   confirm: (id: string) => request<Session>("POST", `/api/sessions/${id}/confirm`),
+  startVoice: (id: string) => request<{ appId: string; channel: string; uid: number; token: string }>("POST", `/api/sessions/${id}/voice/start`),
+  stopVoice: (id: string) => request<void>("POST", `/api/sessions/${id}/voice/stop`),
   events: () => request<WebhookEvent[]>("GET", "/api/events"),
   reset: () => request<void>("POST", "/api/demo/reset"),
 };

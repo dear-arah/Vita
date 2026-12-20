@@ -6,14 +6,16 @@ import { WORKFLOWS } from "./agent/questions.ts";
 import { InputError } from "./config.ts";
 import { CORE_RULES } from "./safety/rules.ts";
 import { NotFoundError, type Service } from "./service.ts";
+import type { Voice } from "./voice/agora.ts";
 
 export interface AppOptions {
   service: Service;
+  voice: Voice;
   env?: NodeJS.ProcessEnv;
   staticDir?: string;
 }
 
-export function createApp({ service, env = {}, staticDir }: AppOptions) {
+export function createApp({ service, voice, env = {}, staticDir }: AppOptions) {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "64kb" }));
@@ -32,7 +34,7 @@ export function createApp({ service, env = {}, staticDir }: AppOptions) {
         configured: Boolean(service.aiModel()),
         ...(service.aiError() ? { lastError: service.aiError() } : {}),
       },
-      agora: { configured: false, missing: [] },
+      agora: voice.status(),
       webhook: { configured: Boolean(env.WEBHOOK_URL) },
     };
     res.json(health);
@@ -67,6 +69,9 @@ export function createApp({ service, env = {}, staticDir }: AppOptions) {
     if (!session.report) throw new NotFoundError("This intake does not have a report yet.");
     res.json(session.report);
   });
+
+  app.post("/api/sessions/:id/voice/start", async (req, res) => { res.json(await voice.start(id(req))); });
+  app.post("/api/sessions/:id/voice/stop", async (req, res) => { await voice.stop(id(req)); res.status(204).end(); });
 
   app.get("/api/events", (_req, res) => { res.json(service.events.recent()); });
   app.post("/api/demo/reset", (_req, res) => { service.reset(); res.status(204).end(); });
