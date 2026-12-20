@@ -87,6 +87,7 @@ function record(session: Session, found: Extraction, text: string, correcting: b
 
 /** What a plausible reply looks like, for questions where any sentence will not do. */
 const PLAUSIBLE: Partial<Record<FieldId, RegExp>> = {
+  location: /\b(left|right|side|front|back|top|lower|upper|middle|cent(er|re)|around|behind|both|all over|everywhere|whole|head|forehead|temples?|eyes?|ears?|nose|mouth|jaw|neck|throat|stomach|abdomen|belly|tummy|navel|arms?|elbows?|wrists?|hands?|fingers?|legs?|knees?|ankles?|foot|feet|toes?|shoulders?|hips?|face|cheeks?|skin|groin|ulo|tiyan|likod|paa|kamay)\b/i,
   onset: /\d|\b(day|week|month|year|hour|minute|morning|afternoon|evening|night|yesterday|today|tonight|ago|since|last|recent|just now|while|birth|\w+day|kahapon|kanina)s?\b/i,
   severity: /\d|\b(mild|moderate|severe|bad|little|slight|lot|much|very|worst|manageable|tolerable|strong|intense|light|bearable|okay)\b/i,
   progression: /\b(worse|worsen|better|improv|same|steady|stable|constant|comes|goes|change|changing|more|less)\w*/i,

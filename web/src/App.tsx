@@ -1,0 +1,49 @@
+import { useEffect, useState } from "react";
+import { Patient } from "./pages/Patient.tsx";
+
+const NAV = [
+  { path: "", label: "Patient assistant" },
+  { path: "dashboard", label: "Provider demo" },
+  { path: "settings", label: "Agent settings" },
+  { path: "developers", label: "Developers" },
+];
+
+function useRoute() {
+  const read = () => window.location.hash.replace(/^#\/?/, "").split("/");
+  const [route, setRoute] = useState(read);
+  useEffect(() => {
+    const onChange = () => { setRoute(read()); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+  }, []);
+  return route;
+}
+
+export const Logo = () => (
+  <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="8" fill="var(--brand)" />
+    <path d="M5 17h5l3-7 5 13 3-6h6" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export function App() {
+  const [page = ""] = useRoute();
+  const embedded = new URLSearchParams(window.location.search).has("embed");
+  return (
+    <div className={embedded ? "app embedded" : "app"}>
+      {!embedded && (
+        <header className="topbar">
+          <a className="brand" href="#/"><Logo /><span>Vita</span><em>Demo</em></a>
+          <nav aria-label="Main">
+            {NAV.map((item) => (
+              <a key={item.path} href={`#/${item.path}`} aria-current={page === item.path ? "page" : undefined}>{item.label}</a>
+            ))}
+          </nav>
+        </header>
+      )}
+      <main>
+        <Patient />
+      </main>
+    </div>
+  );
+}

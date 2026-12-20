@@ -1,0 +1,84 @@
+// REST API. The web app, the widget and third-party integrations all use these routes.
+import { existsSync } from "node:fs";
+import express, { type ErrorRequestHandler } from "express";
+import { FIELD_LABELS, REPORT_SECTION_LABELS, type Health, type Session } from "../shared/types.ts";
+import { WORKFLOWS } from "./agent/questions.ts";
+import { InputError } from "./config.ts";
+import { CORE_RULES } from "./safety/rules.ts";
+import { NotFoundError, type Service } from "./service.ts";
+
+export interface AppOptions {
+  service: Service;
+  env?: NodeJS.ProcessEnv;
+  staticDir?: string;
+}
+
+export function createApp({ service, env = {}, staticDir }: AppOptions) {
+  const app = express();
+  app.disable("x-powered-by");
+  app.use(express.json({ limit: "64kb" }));
+
+  const id = (req: express.Request) => String(req.params.id);
+  const found = (session: Session | undefined) => {
+    if (!session) throw new NotFoundError("That session was not found. Start a new one.");
+    return session;
+  };
+
+  app.get("/api/health", (_req, res) => {
+    const health: Health = {
+      ai: {
+        provider: service.aiModel() ? "external" : "builtin",
+        model: service.aiModel() ?? "Vita built-in assistant",
+        configured: Boolean(service.aiModel()),
+        ...(service.aiError() ? { lastError: service.aiError() } : {}),
+      },
+      agora: { configured: false, missing: [] },
+      webhook: { configured: Boolean(env.WEBHOOK_URL) },
+    };
+    res.json(health);
+  });
+
+  const options = {
+    workflows: WORKFLOWS,
+    fieldLabels: FIELD_LABELS,
+    reportSections: REPORT_SECTION_LABELS,
+    coreRules: CORE_RULES.map(({ id, label, level }) => ({ id, label, level })),
+  };
+  app.get("/api/config", (_req, res) => { res.json({ config: service.config(), options }); });
+  app.put("/api/config", (req, res) => { res.json({ config: service.updateConfig(req.body), options }); });
+
+  app.post("/api/sessions", (_req, res) => { res.status(201).json(service.createSession()); });
+  app.get("/api/sessions", (_req, res) => {
+    res.json(service.listSessions().filter((s) => s.messages.some((m) => m.role === "patient")));
+  });
+  app.get("/api/sessions/:id", (req, res) => { res.json(found(service.getSession(id(req)))); });
+  app.post("/api/sessions/:id/messages", async (req, res) => {
+    const { text, inputMode, confidence } = req.body ?? {};
+    res.json(await service.sendMessage(id(req), {
+      text,
+      inputMode: inputMode === "voice" ? "voice" : "text",
+      confidence: typeof confidence === "number" ? confidence : undefined,
+    }));
+  });
+  app.patch("/api/sessions/:id/fields", (req, res) => { res.json(service.updateFields(id(req), req.body?.fields)); });
+  app.post("/api/sessions/:id/confirm", (req, res) => { res.json(service.confirm(id(req))); });
+  app.get("/api/sessions/:id/report", (req, res) => {
+    const session = found(service.getSession(id(req)));
+    if (!session.report) throw new NotFoundError("This intake does not have a report yet.");
+    res.json(session.report);
+  });
+
+  app.get("/api/events", (_req, res) => { res.json(service.events.recent()); });
+  app.post("/api/demo/reset", (_req, res) => { service.reset(); res.status(204).end(); });
+  app.use("/api", () => { throw new NotFoundError("Unknown API route"); });
+
+  if (staticDir && existsSync(staticDir)) app.use(express.static(staticDir));
+
+  const onError: ErrorRequestHandler = (error, _req, res, _next) => {
+    const status = error instanceof NotFoundError ? 404 : error instanceof InputError ? 400 : (error.status ?? 500);
+    if (status >= 500) console.error(error);
+    res.status(status).json({ error: status >= 500 ? "Something went wrong on the server." : error.message });
+  };
+  app.use(onError);
+  return app;
+}

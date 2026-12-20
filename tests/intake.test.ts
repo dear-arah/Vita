@@ -176,3 +176,11 @@ test("a medicine or yes/no reply is never taken as a name", async () => {
   assert.equal(s.fields.name, undefined);
   assert.match(s.fields.medications!.value, /metformin/i);
 });
+
+test("mentioning another symptom is not recorded as the location", async () => {
+  const service = setup();
+  const s = await talk(service, ["I have a headache since yesterday", "A bit of nausea but no vomiting"]);
+  assert.equal(s.fields.location, undefined);
+  assert.equal(s.asking, "location");
+  assert.match(s.fields.associated!.value, /nausea/i);
+});
