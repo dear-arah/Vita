@@ -41,6 +41,26 @@ If the model is slow or off, Vita carries on with its built-in assistant. Replie
 
 Other OpenAI-compatible services work with the same three settings. Check their current price and data terms first.
 
+## Backup AI models (optional)
+
+If the main model fails, is slow (more than 8 seconds) or gives a reply Vita cannot use, Vita asks a backup. If every model fails, the built-in assistant answers. Backups need a main model (`AI_BASE_URL` and `AI_MODEL`).
+
+Add only the keys you have to `.env`, then restart Vita. They are tried in this order:
+
+| Setting | Service | Cost | What happens to messages |
+|---|---|---|---|
+| `GROQ_API_KEY` | [Groq](https://console.groq.com) (`qwen/qwen3.8-27b`) | Free plan with daily limits | Not kept by default; may be logged for up to 30 days to fix faults or abuse |
+| `GEMINI_API_KEY` | [Google Gemini](https://aistudio.google.com) (`gemini-3.5-flash-lite`) | Free tier with daily limits | Google may use them to improve its products, and people may read them |
+| `XAI_API_KEY` | [xAI Grok](https://console.x.ai) (`grok-4.20-0309-non-reasoning`) | **Paid**: no free tier found | See xAI's terms |
+
+- **Use fictional details only.** Google's terms say not to send sensitive or personal information to its free service, and not to use it to give medical advice. A real deployment needs services whose terms and agreements cover health data.
+- A key billed to a paid account (Google billing, Groq Developer plan, xAI) can be charged.
+- To use another model, set `GROQ_MODEL`, `GEMINI_MODEL` or `XAI_MODEL`.
+- "Inaccurate" here means a reply that fails Vita's checks: wrong question, a diagnosis or advice, or a broken format. No check can tell whether a well-formed sentence is right.
+- Safety warnings never depend on any of these models.
+
+Checked 2026-12-21; limits and terms change.
+
 ## Agora live voice (optional)
 
 **Cost, as published on 2026-12-20:** 10,000 RTC minutes free each month, and the [Conversational AI Engine page](https://www.agora.io/en/pricing/agora-conversational-ai-platform/) lists the first 300 minutes free, then US$0.10 per minute. It does not say whether the 300 renew monthly, and neither page says whether a card is required. Check [current pricing](https://www.agora.io/en/pricing/) before relying on it.

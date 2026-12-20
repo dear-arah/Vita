@@ -27,7 +27,7 @@ app.listen(port, host, (error) => {
     console.error(`Could not start Vita on port ${port}: ${error.message}\nSet PORT in .env to use another port.`);
     process.exit(1);
   }
-  console.log(`\n  Vita is running: http://localhost:${port}\n  AI: ${service.aiModel() ?? "built-in assistant (no AI service needed)"}\n  Press Ctrl+C to stop.\n`);
+  console.log(`\n  Vita is running: http://localhost:${port}\n  AI: ${service.aiModel() ?? "built-in assistant (no AI service needed)"}${service.aiBackups().length ? ` (backups: ${service.aiBackups().join(", ")})` : ""}\n  Press Ctrl+C to stop.\n`);
 });
 
 // The voice gateway only runs when Agora is configured.

@@ -32,6 +32,7 @@ export function createApp({ service, voice, env = {}, staticDir }: AppOptions) {
         provider: service.aiModel() ? "external" : "builtin",
         model: service.aiModel() ?? "Vita built-in assistant",
         configured: Boolean(service.aiModel()),
+        backups: service.aiBackups(),
         ...(service.aiError() ? { lastError: service.aiError() } : {}),
       },
       agora: voice.status(),

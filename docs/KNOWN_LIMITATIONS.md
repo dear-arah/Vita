@@ -11,13 +11,16 @@
 
 - The built-in assistant understands English and a few Filipino symptom words, from a limited symptom list. Anything else is kept as the patient's own words.
 - It can misread complex sentences. The review step exists for this.
-- The optional AI model has had only a short trial with `qwen3.5:2b` (a few fictional turns). It adds several seconds per reply, and unusable replies are swapped for built-in ones.
+- The optional AI model has had only a short trial with `qwen3.5:2b` (a few fictional turns). It adds several seconds per reply, and unusable replies are swapped for a backup model's or a built-in one.
+- **Backup models have had only a short trial.** Groq and Gemini each answered a few fictional turns (2026-12-21); xAI has not been tried. Fallback between models was tested with stand-ins.
 
 ## Voice
 
 - Browser voice needs Chrome, Edge or Safari and internet. The browser vendor processes the audio. Firefox is not supported.
 - Real microphone use has not been tested: the automated test browser blocks it. The conversation loop was tested with simulated speech.
-- **Agora voice has never run against the real service** (no credentials). Its configuration passes the official SDK's checks and the gateway was tested with a stand-in agent.
+- **Agora voice has had only short tests** with a computer-spoken recording (call start, live captions, pauses). Its replies through a public tunnel have not been checked end to end by an automated test.
+- To allow for pauses, Agora waits for a sentence to sound finished (English only). It can still answer too early; if you keep talking, the two pieces are joined into one message.
+- Live captions can briefly show words run together before correcting themselves.
 - Agora calls give no confidence score, so unclear words are not read back; the patient must catch them at review.
 - Agora calls are English only. Messages typed during a call are not read aloud.
 

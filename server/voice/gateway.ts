@@ -23,12 +23,8 @@ export function createGateway({ service, voice }: { service: Service; voice: Voi
     const heard = textOf(messages.findLast((m) => m.role === "user")?.content).trim();
     let reply: string;
     try {
-      const before = service.getSession(sessionId)!;
-      const last = before.messages.findLast((m) => m.role === "patient");
-      // Agora can resend a turn (for example after an interruption); don't record it twice.
-      const repeated = last?.text === heard && Date.now() - Date.parse(last.at) < 8000;
-      const session = !heard || repeated ? before : await service.sendMessage(sessionId, { text: heard, inputMode: "voice" });
-      reply = session.messages.findLast((m) => m.role === "assistant")!.text;
+      const { session, stale } = heard ? await service.sendVoiceTurn(sessionId, heard) : { session: service.getSession(sessionId)!, stale: false };
+      reply = stale ? "" : session.messages.findLast((m) => m.role === "assistant")!.text;
     } catch (error) {
       console.error("Voice turn failed:", (error as Error).message);
       reply = "Sorry, I had trouble with that. If this is urgent, please call 911 now.";

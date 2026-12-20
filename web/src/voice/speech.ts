@@ -1,6 +1,7 @@
 // Free voice path built into the browser (Web Speech API). No key or account.
 // Chrome and Edge send audio to their vendor's speech service to transcribe it.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { joinSpeech, settleDelay } from "../../../shared/speech.ts";
 
 interface Recognition {
   lang: string;
@@ -36,7 +37,10 @@ export function useListener(language: string, onHeard: (text: string, confidence
   const handler = useRef(onHeard);
   handler.current = onHeard;
 
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
   const stop = useCallback(() => {
+    clearTimeout(timer.current);
     active.current?.abort();
     active.current = null;
     setListening(false);
@@ -50,37 +54,55 @@ export function useListener(language: string, onHeard: (text: string, confidence
     }
     stop();
     setError("");
-    const recognition = new Ctor();
-    recognition.lang = language;
-    recognition.interimResults = true;
-    recognition.continuous = false;
-    let heard = false;
-    recognition.onresult = (event) => {
-      const results = Array.from(event.results) as any[];
-      const text = results.map((r) => r[0].transcript).join(" ").trim();
-      if (results.every((r) => r.isFinal)) {
-        heard = true;
+    let kept = ""; // words from before the browser last stopped by itself
+    let text = "";
+    let confidence = 0;
+    let failed = false;
+
+    const listen = () => {
+      const recognition = new Ctor!();
+      recognition.lang = language;
+      recognition.interimResults = true;
+      recognition.continuous = true; // a pause must not end the turn
+      recognition.onresult = (event) => {
+        const results = Array.from(event.results) as any[];
+        text = results.reduce((all: string, r) => joinSpeech(all, r[0].transcript.trim()), kept);
+        confidence = results[0]?.[0].confidence ?? 0;
+        setInterim(text);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+          const heard = text;
+          stop();
+          if (heard) handler.current(heard, confidence);
+        }, settleDelay(text));
+      };
+      recognition.onerror = (event) => {
+        if (event.error === "aborted" || (event.error === "no-speech" && text)) return;
+        failed = true;
+        if (event.error === "no-speech") setError("I didn't hear anything. Tap the microphone and try again, or type.");
+        else setError(ERRORS[event.error] ?? "Voice input stopped unexpectedly. You can keep typing.");
+      };
+      recognition.onend = () => {
+        if (active.current !== recognition) return;
+        // Still waiting for the end of the phrase: keep the words and keep listening.
+        if (text && !failed) { kept = text; return listen(); }
+        clearTimeout(timer.current);
+        active.current = null;
+        setListening(false);
         setInterim("");
-        if (text) handler.current(text, results[0][0].confidence ?? 0);
-      } else setInterim(text);
+        onSilent();
+      };
+      active.current = recognition;
+      try {
+        recognition.start();
+        setListening(true);
+      } catch {
+        active.current = null;
+        setListening(false);
+        setError("Voice input couldn't start. You can keep typing.");
+      }
     };
-    recognition.onerror = (event) => {
-      if (event.error === "no-speech") setError("I didn't hear anything. Tap the microphone and try again, or type.");
-      else if (event.error !== "aborted") setError(ERRORS[event.error] ?? "Voice input stopped unexpectedly. You can keep typing.");
-    };
-    recognition.onend = () => {
-      if (active.current !== recognition) return;
-      active.current = null;
-      setListening(false);
-      if (!heard) { setInterim(""); onSilent(); }
-    };
-    active.current = recognition;
-    try {
-      recognition.start();
-      setListening(true);
-    } catch {
-      setError("Voice input couldn't start. You can keep typing.");
-    }
+    listen();
   }, [language, stop]);
 
   useEffect(() => stop, [stop]);
