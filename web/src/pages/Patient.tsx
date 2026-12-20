@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { captionVisible, extendsSpeech, type Caption } from "../../../shared/speech.ts";
 import type { AgentConfig, FieldId, Session } from "../../../shared/types.ts";
-import { api, ApiError, type ConfigResponse } from "../api.ts";
+import { api, ApiError, type AvatarStatus, type ConfigResponse } from "../api.ts";
 import { Sprites, type Placement } from "../sprites.tsx";
 import { Icon, Sheet } from "../ui.tsx";
 import { startAgoraCall, type LiveCall } from "../voice/agora.ts";
+import { startAvatar, type LiveAvatar } from "../voice/anam.ts";
 import { canListen, speak, stopSpeaking, useListener } from "../voice/speech.ts";
 
 const STORAGE_KEY = "vita.sessionId";
@@ -144,7 +145,11 @@ export function Patient() {
   const [call, setCall] = useState<"off" | "connecting" | "live">("off");
   const [notice, setNotice] = useState("");
   const [caption, setCaption] = useState<Caption & { turn: number }>();
+  const [avatarInfo, setAvatarInfo] = useState<AvatarStatus>();
+  const [avatar, setAvatar] = useState<"off" | "connecting" | "live">("off");
+  const [avatarLeft, setAvatarLeft] = useState(0);
   const live = useRef<LiveCall | null>(null);
+  const face = useRef<LiveAvatar | null>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const conversingRef = useRef(false);
   conversingRef.current = conversing;
@@ -164,8 +169,17 @@ export function Patient() {
     setCaption(undefined);
   }, []);
 
+  const endAvatar = useCallback(() => {
+    face.current?.stop();
+    face.current = null;
+    setAvatar("off");
+  }, []);
+
+  const refreshAvatar = useCallback(() => { api.avatar().then(setAvatarInfo).catch(() => {}); }, []);
+
   const startNew = useCallback(async () => {
     endCall();
+    endAvatar();
     setNotice("");
     stopSpeaking();
     setConversing(false);
@@ -174,17 +188,18 @@ export function Patient() {
     setError("");
     try { keep(await api.createSession()); }
     catch (e) { setError((e as Error).message); }
-  }, [endCall]);
+  }, [endCall, endAvatar]);
 
   useEffect(() => {
+    refreshAvatar();
     api.config().then(setSettings).catch((e) => setError(e.message));
     api.health().then((h) => { setAgora(h.agora.configured); setBackups(h.ai.backups ?? []); }).catch(() => {});
     const stored = sessionStorage.getItem(STORAGE_KEY);
     if (!stored) void startNew();
     else api.session(stored).then(setSession).catch(() => startNew());
     // Clearing the flag stops a finishing reply from reopening the microphone.
-    return () => { conversingRef.current = false; stopSpeaking(); endCall(); };
-  }, [startNew, endCall]);
+    return () => { conversingRef.current = false; stopSpeaking(); endCall(); face.current?.stop(); };
+  }, [startNew, endCall, refreshAvatar]);
 
   // During an Agora call the server records each turn; refresh to show the transcript.
   const sessionId = session?.id;
@@ -203,6 +218,18 @@ export function Patient() {
     const timer = setTimeout(endCall, 20_000);
     return () => clearTimeout(timer);
   }, [call, finished, endCall]);
+
+  // Count down the avatar's remaining time, and let it say goodbye before hanging up once the intake is over.
+  useEffect(() => {
+    if (avatar !== "live") return;
+    const timer = setInterval(() => setAvatarLeft(face.current?.secondsLeft() ?? 0), 500);
+    return () => clearInterval(timer);
+  }, [avatar]);
+  useEffect(() => {
+    if (avatar !== "live" || !finished) return;
+    const timer = setTimeout(endAvatar, 20_000);
+    return () => clearTimeout(timer);
+  }, [avatar, finished, endAvatar]);
 
   const listener = useListener(config?.language ?? "en-PH", (text, confidence) => void send(text, "voice", confidence), () => setConversing(false));
 
@@ -223,7 +250,11 @@ export function Patient() {
         if (mode === "voice" && conversingRef.current && next.status === "intake") listener.start();
         else setConversing(false);
       };
-      if (mode === "voice" && reply?.role === "assistant" && speakReplies && config) {
+      if (face.current && reply?.role === "assistant" && speakReplies) {
+        // The avatar speaks instead of the browser voice, then the microphone reopens as usual.
+        setSpeaking(true);
+        void face.current.say(reply.text).then(() => { setSpeaking(false); carryOn(); });
+      } else if (mode === "voice" && reply?.role === "assistant" && speakReplies && config) {
         setSpeaking(true);
         speak(reply.text, { language: config.language, voiceName: config.voiceName, rate: config.speechRate }, () => { setSpeaking(false); carryOn(); });
       } else if (mode === "voice") carryOn();
@@ -277,14 +308,46 @@ export function Patient() {
     }
   }
 
+  async function showAvatar() {
+    if (!session || avatar !== "off") return;
+    endCall();
+    setAvatar("connecting");
+    setMuted(false);
+    setNotice("");
+    setError("");
+    try {
+      // The video element is already on the page, so the avatar can attach to it.
+      const started = await startAvatar("vita-avatar", {
+        onEnded: (reason) => {
+          face.current = null;
+          setAvatar("off");
+          setSpeaking(false);
+          if (reason) setNotice(reason);
+          refreshAvatar();
+        },
+      });
+      face.current = started;
+      setAvatarLeft(started.secondsLeft());
+      setAvatar("live");
+      const first = session.messages.length === 1 && session.messages[0]?.role === "assistant" ? session.messages[0].text : "";
+      if (first) { setSpeaking(true); void started.say(first).then(() => setSpeaking(false)); }
+    } catch (e) {
+      face.current = null;
+      setAvatar("off");
+      setError((e as Error).message);
+      refreshAvatar();
+    }
+  }
+
   const toggleMic = () => {
     if (call !== "off") return endCall();
     if (listener.listening || conversing || speaking) {
       setConversing(false);
       listener.stop();
       stopSpeaking();
+      face.current?.interrupt();
       setSpeaking(false);
-    } else if (agora) void agoraVoice();
+    } else if (agora && avatar === "off") void agoraVoice();
     else browserVoice();
   };
 
@@ -309,7 +372,7 @@ export function Patient() {
 
   const labels = settings.options.fieldLabels;
   const fresh = !session.messages.some((m) => m.role === "patient");
-  const state = call === "connecting" ? "Connecting" : call === "live" ? "Listening" : listener.listening ? "Listening" : busy ? "Thinking" : speaking ? "Speaking" : "Ready";
+  const state = call === "connecting" || avatar === "connecting" ? "Connecting" : call === "live" ? "Listening" : listener.listening ? "Listening" : busy ? "Thinking" : speaking ? "Speaking" : "Ready";
   const urgent = session.status === "urgent";
   const voiceOn = call !== "off" || listener.listening || conversing || speaking;
   const lastMessage = session.messages.at(-1);
@@ -322,7 +385,9 @@ export function Patient() {
 
   const { relevant, done } = progress(session);
   const welcome = fresh && !pending && !hearing;
-  const voiceHint = call === "connecting" ? "Connecting the call…"
+  const avatarReady = Boolean(avatarInfo?.enabled) && avatarInfo!.remainingSeconds >= 30;
+  const voiceHint = avatar === "connecting" ? "Connecting the avatar…"
+    : call === "connecting" ? "Connecting the call…"
     : call === "live" ? "Live call. Talk naturally, and tap the red button to end."
     : listener.listening ? "Listening. Take your time."
     : speaking ? "Speaking. Tap the red button to stop." : "";
@@ -340,6 +405,18 @@ export function Patient() {
             <button className="icon-button summary-button" onClick={() => setPanelOpen(true)} aria-haspopup="dialog" aria-label={`Your answers, ${done} of ${relevant.length}`}>
               <Icon name="list" size={18} />{done}/{relevant.length}
             </button>
+            {avatarInfo?.enabled && (
+              <button
+                className={`icon-button avatar-button${avatar !== "off" ? " on" : ""}`}
+                onClick={() => (avatar === "off" ? void showAvatar() : endAvatar())}
+                disabled={avatar === "connecting" || (avatar === "off" && (!avatarReady || avatarInfo.busy))}
+                aria-pressed={avatar !== "off"}
+                aria-label={avatar !== "off" ? "Hide the avatar" : "Show the avatar"}
+                title={avatar !== "off" ? "Hide the avatar" : avatarReady ? `Show the avatar (${Math.floor(Math.min(avatarInfo.sessionSeconds, avatarInfo.remainingSeconds) / 60)}:${String(Math.min(avatarInfo.sessionSeconds, avatarInfo.remainingSeconds) % 60).padStart(2, "0")} max)` : "No avatar minutes left this month"}
+              >
+                <Icon name="person" size={18} />
+              </button>
+            )}
             <button className="icon-button" onClick={() => { setMuted(speakReplies); stopSpeaking(); setSpeaking(false); }} aria-pressed={speakReplies} aria-label="Read replies aloud" title={speakReplies ? "Sound on" : "Sound off"}>
               <Icon name={speakReplies ? "sound" : "muted"} size={18} />
             </button>
@@ -348,6 +425,15 @@ export function Patient() {
             </button>
           </div>
         </header>
+
+        {avatar !== "off" && (
+          <div className={`avatar-stage ${avatar}`}>
+            <video id="vita-avatar" autoPlay playsInline aria-label={`${config!.agentName}, an AI avatar`} />
+            <span className="avatar-tag">AI avatar</span>
+            {avatar === "live" && <span className="avatar-time" aria-label={`${avatarLeft} seconds left`}>{Math.floor(avatarLeft / 60)}:{String(avatarLeft % 60).padStart(2, "0")}</span>}
+            {avatar === "connecting" && <span className="avatar-wait">Connecting…</span>}
+          </div>
+        )}
 
         <div className="transcript" ref={transcript} role="log" aria-live="polite">
           {welcome ? (
@@ -448,6 +534,7 @@ export function Patient() {
           <p className="consent">
             AI intake assistant, not a doctor. No diagnosis or prescriptions. In an emergency, call 911. Use fictional details only.{" "}
             {agora ? "Voice is processed by Agora and its speech partners." : "Voice uses your browser's speech service."}{" "}
+            {avatarInfo?.enabled && "The avatar is AI-generated, and Vita's replies are sent to Anam to be spoken. "}
             {backups.length > 0 && `If the local AI model can't answer, your message may be sent to ${backups.join(" or ")}. `}Sending a message means you agree.
           </p>
         </div>

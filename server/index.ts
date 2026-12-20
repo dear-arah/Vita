@@ -7,6 +7,7 @@ import { seedSamples } from "./seed.ts";
 import { createService } from "./service.ts";
 import { createStore } from "./store.ts";
 import { createVoice } from "./voice/agora.ts";
+import { createAvatar } from "./voice/anam.ts";
 import { createGateway } from "./voice/gateway.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -17,7 +18,8 @@ await seedSamples(store);
 
 const service = createService({ store, llm: createLlm(process.env), events: createEvents(process.env) });
 const voice = createVoice({ service, env: process.env });
-const app = createApp({ service, voice, env: process.env, staticDir: `${root}dist` });
+const avatar = createAvatar({ store, env: process.env });
+const app = createApp({ service, voice, avatar, env: process.env, staticDir: `${root}dist` });
 
 const port = Number(process.env.PORT) || 8787;
 // Local only by default: this demo has no sign-in, so it must not be exposed to a network.
@@ -29,6 +31,8 @@ app.listen(port, host, (error) => {
   }
   console.log(`\n  Vita is running: http://localhost:${port}\n  AI: ${service.aiModel() ?? "built-in assistant (no AI service needed)"}${service.aiBackups().length ? ` (backups: ${service.aiBackups().join(", ")})` : ""}\n  Press Ctrl+C to stop.\n`);
 });
+
+if (avatar.status().enabled) console.log(`  Talking avatar: on (${Math.floor(avatar.status().remainingSeconds / 60)} min left this month, ${avatar.status().sessionSeconds}s per session)`);
 
 // The voice gateway only runs when Agora is configured.
 if (voice.status().configured) {

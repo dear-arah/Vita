@@ -155,6 +155,17 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 @keyframes ring { from { transform: scale(1); opacity: .7; } to { transform: scale(1.45); opacity: 0; } }
 
 .transcript { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior: contain; padding: 84px 16px 16px; }
+/* Talking avatar: sits under the chat header and pushes the conversation down. */
+.avatar-stage { position: relative; flex: none; margin: 76px 16px 0; height: clamp(150px, 26dvh, 230px); overflow: hidden; border-radius: 22px; background: var(--inset); box-shadow: 0 0 0 1px var(--line); animation: arrive .45s var(--spring) both; }
+.avatar-stage + .transcript { padding-top: 12px; }
+.avatar-stage video { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; }
+.avatar-stage.connecting video { opacity: 0; }
+.avatar-tag, .avatar-time, .avatar-wait { position: absolute; padding: 4px 10px; border-radius: 999px; background: var(--glass-strong); backdrop-filter: blur(14px) saturate(180%); -webkit-backdrop-filter: blur(14px) saturate(180%); font-size: .75rem; font-weight: 650; box-shadow: 0 0 0 1px var(--line); }
+.avatar-tag { left: 10px; top: 10px; }
+.avatar-time { right: 10px; top: 10px; font-variant-numeric: tabular-nums; }
+.avatar-wait { inset: 50% auto auto 50%; transform: translate(-50%, -50%); color: var(--muted); }
+.avatar-button.on { background: var(--fill); color: #fff; }
+@media (max-width: 900px) { .avatar-stage { margin-top: 74px; height: clamp(120px, 20dvh, 170px); } }
 .bubble { max-width: min(78%, 34rem); padding: 10px 16px; border-radius: 20px; }
 .bubble p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble small { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: .6875rem; opacity: .8; }

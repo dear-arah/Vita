@@ -86,3 +86,30 @@ cloudflared tunnel --url http://localhost:8788
 Only tunnel port **8788**. Never tunnel 8787: it has no sign-in.
 
 Speech-to-text (Agora ARES) and the voice (MiniMax) are Agora-managed, so no other keys are needed. If a call cannot start, Vita says why and switches to browser voice.
+
+## Talking avatar from Anam (optional)
+
+A face and voice that speak Vita's replies. Vita's own agent still writes every word, so the warning-sign rules run before anything is spoken. Anam's built-in AI is switched off (`llmId` is `CUSTOMER_CLIENT_V1`).
+
+**Plan limits, as published on anam.ai/pricing (page dated 2026-10-22, read 2026-12-21):** the Free plan has 30 minutes a month, 3 minutes per session and one session at a time, with no extra minutes and no card. **Its table says "Commercial use: No" for Free**, so use it for trials and presentations only and recheck the terms before anything else. Time is billed by the second from the moment a session starts, and a silent or idle avatar still uses minutes.
+
+To switch it on, put your key in `.env` and restart:
+
+```
+ANAM_API_KEY=your-key
+```
+
+How Vita protects the allowance:
+
+- The avatar never starts by itself. The patient taps the avatar button in the chat header.
+- The key stays on the server. The page only receives a token that expires after 2 minutes.
+- The server keeps a ledger of the seconds it hands out (`avatar_uses` in the database). It refuses new sessions once `ANAM_MONTHLY_MINUTES` (25 by default) is used, and allows one session at a time.
+- Each session is capped at `ANAM_SESSION_SECONDS` (170 by default) by Anam and again by the page, which hangs up at the limit. It also hangs up 20 seconds after the intake finishes, and when the tab closes.
+- A session that never reports back counts in full. The page's own time report cannot lower the count below the time that really passed.
+- Anam is asked not to keep recordings or transcripts of the session.
+
+The ledger counts only what Vita started. Minutes you use on Anam's own site or from another app are not counted, so the real balance is on <https://lab.anam.ai/subscription>. Anam offers no way to read the balance by API.
+
+What leaves this computer: the text Vita speaks (including the patient's own words if Vita repeats them) goes to Anam to be turned into speech and video. The avatar does not listen: Vita still uses the browser microphone, or Agora.
+
+A different face or voice: list them with `GET https://api.anam.ai/v1/avatars` and `GET https://api.anam.ai/v1/voices`, then set `ANAM_AVATAR_ID` and `ANAM_VOICE_ID`.
