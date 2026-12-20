@@ -83,6 +83,11 @@ input[type="checkbox"], input[type="range"] { width: auto; }
 .typing i:nth-child(2) { animation-delay: .2s; }
 .typing i:nth-child(3) { animation-delay: .4s; }
 @keyframes blink { to { opacity: .25; } }
+.bubble.hearing { opacity: .85; }
+.dots { display: inline-flex; gap: 3px; margin-left: 3px; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: blink 1s infinite alternate; }
+.dots i:nth-child(2) { animation-delay: .2s; }
+.dots i:nth-child(3) { animation-delay: .4s; }
 
 .examples { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; font-size: 0.86rem; }
 .chip { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 7px 14px; cursor: pointer; text-align: left; font-size: 0.88rem; }

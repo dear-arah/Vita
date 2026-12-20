@@ -1,4 +1,5 @@
 // Application logic shared by the web app, the REST API and the voice gateway.
+import { extendsSpeech, sameSpeech, wordCount } from "../shared/speech.ts";
 import { FIELD_LABELS, type AgentConfig, type FieldId, type Session } from "../shared/types.ts";
 import type { LlmProvider } from "./agent/llm.ts";
 import { takeTurn, type Incoming } from "./agent/orchestrator.ts";
@@ -10,7 +11,10 @@ import type { Store } from "./store.ts";
 
 export class NotFoundError extends Error {}
 
-export function createService({ store, llm, events = createEvents() }: { store: Store; llm?: LlmProvider; events?: Events }) {
+/** A voice turn that may still turn out to be only the first part of a sentence. */
+interface VoiceTurn { heard: string; before: Session; savedAt: string; repliedAt: number }
+
+export function createService({ store, llm, events = createEvents(), now = Date.now }: { store: Store; llm?: LlmProvider; events?: Events; now?: () => number }) {
   const config = (): AgentConfig => ({ ...DEFAULT_CONFIG, ...store.getConfig() });
   const queues = new Map<string, Promise<unknown>>();
   let aiError: string | undefined;
@@ -26,10 +30,42 @@ export function createService({ store, llm, events = createEvents() }: { store: 
     return session;
   };
 
+  /** Messages for one session are handled one at a time. */
+  function inOrder<T>(id: string, run: () => Promise<T>): Promise<T> {
+    const next = (queues.get(id) ?? Promise.resolve()).catch(() => {}).then(run);
+    queues.set(id, next);
+    return next;
+  }
+
+  async function turn(session: Session, input: Incoming, isFirst: boolean) {
+    const wasUrgent = session.status === "urgent";
+    const c = config();
+    await takeTurn(session, { ...input, text: input.text.slice(0, 1000) }, {
+      config: c,
+      llm,
+      onAiError: (message) => { aiError = message; },
+    });
+    if (llm && session.engine === llm.model) aiError = undefined;
+    if (isFirst) events.emit("intake.started", session);
+    if (!wasUrgent && session.status === "urgent") {
+      // Clinicians need to see urgent cases, even though the intake stopped early.
+      session.report = generateReport(session, c, false);
+      events.emit("safety.flagged", session);
+    }
+    return save(session);
+  }
+
+  const hasNoPatientMessage = (session: Session) => !session.messages.some((m) => m.role === "patient");
+
+  // Voice services cut a sentence at each pause, then send it again with more words added.
+  const voiceTurns = new Map<string, VoiceTurn>();
+  const newestHeard = new Map<string, string>();
+
   return {
     config,
     events,
     aiModel: () => llm?.model,
+    aiBackups: () => llm?.backups?.map((b) => b.name ?? b.model) ?? [],
     aiError: () => aiError,
     updateConfig(input: unknown) {
       const next = sanitizeConfig(input, config());
@@ -61,33 +97,44 @@ export function createService({ store, llm, events = createEvents() }: { store: 
 
     getSession: (id: string) => store.getSession(id),
     listSessions: () => store.listSessions(),
-    reset: () => store.clearSessions(),
+    reset: () => { voiceTurns.clear(); newestHeard.clear(); store.clearSessions(); },
 
-    /** Messages for one session are handled one at a time. */
     sendMessage(id: string, input: Incoming): Promise<Session> {
-      const run = async () => {
+      return inOrder(id, async () => {
         if (typeof input.text !== "string" || !input.text.trim()) throw new InputError("Message text is required");
         const session = load(id);
-        const isFirst = !session.messages.some((m) => m.role === "patient");
-        const wasUrgent = session.status === "urgent";
-        const c = config();
-        await takeTurn(session, { ...input, text: input.text.slice(0, 1000) }, {
-          config: c,
-          llm,
-          onAiError: (message) => { aiError = message; },
-        });
-        if (llm && session.engine === llm.model) aiError = undefined;
-        if (isFirst) events.emit("intake.started", session);
-        if (!wasUrgent && session.status === "urgent") {
-          // Clinicians need to see urgent cases, even though the intake stopped early.
-          session.report = generateReport(session, c, false);
-          events.emit("safety.flagged", session);
+        return turn(session, input, hasNoPatientMessage(session));
+      });
+    },
+
+    /**
+     * A turn from a live call. A longer version of the last sentence replaces it instead of being
+     * added again. `stale` means the caller has already moved on and needs no reply.
+     */
+    sendVoiceTurn(id: string, heard: string): Promise<{ session: Session; stale: boolean }> {
+      const arrivedAt = now();
+      newestHeard.set(id, heard);
+      return inOrder(id, async () => {
+        if (extendsSpeech(newestHeard.get(id)!, heard)) return { session: load(id), stale: true };
+        let session = load(id);
+        let isFirst = hasNoPatientMessage(session);
+        const previous = voiceTurns.get(id);
+        if (previous) {
+          const gap = arrivedAt - previous.repliedAt;
+          if (sameSpeech(heard, previous.heard) && gap < 8000) return { session, stale: false };
+          // A few words ("No") can start the next answer too, so they only count while Vita is barely replying.
+          const window = wordCount(previous.heard) >= 4 ? 20_000 : 2000;
+          const untouched = session.updatedAt === previous.savedAt;
+          if (extendsSpeech(heard, previous.heard) && gap < window && untouched && session.status !== "urgent") {
+            isFirst = false;
+            session = structuredClone(previous.before);
+          }
         }
-        return save(session);
-      };
-      const next = (queues.get(id) ?? Promise.resolve()).catch(() => {}).then(run);
-      queues.set(id, next);
-      return next;
+        const before = structuredClone(session);
+        const saved = await turn(session, { text: heard, inputMode: "voice" }, isFirst);
+        voiceTurns.set(id, { heard, before, savedAt: saved.updatedAt, repliedAt: now() });
+        return { session: saved, stale: false };
+      });
     },
 
     /** Direct edits from the review screen. An empty value removes the entry. */

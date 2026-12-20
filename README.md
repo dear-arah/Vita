@@ -64,6 +64,7 @@ open -e .env
 |---|---|
 | `PORT` | Change if 8787 is already in use |
 | `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` | Use an AI model to phrase replies |
+| `GROQ_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY` | Backup AI models ([details](docs/INTEGRATIONS.md#backup-ai-models-optional)) |
 | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `AGORA_LLM_PUBLIC_URL` | Agora live voice |
 | `WEBHOOK_URL`, `WEBHOOK_SECRET` | Send events to another system |
 

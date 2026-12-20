@@ -28,7 +28,16 @@ export function buildAgent(request: AgentRequest) {
     appCertificate: request.appCertificate,
   });
   // No vendor API keys: speech-to-text and text-to-speech are Agora-managed.
-  return new Agent({ client, turnDetection: { language: "en-US" } })
+  return new Agent({
+    client,
+    turnDetection: {
+      language: "en-US",
+      // Wait until the sentence sounds finished, not just until the first pause (English and Chinese only).
+      config: { end_of_speech: { mode: "semantic", semantic_config: { silence_duration_ms: 1000, max_wait_ms: 4000 } } },
+    },
+    // Live captions travel over the call itself, so no extra Agora service is needed.
+    parameters: { data_channel: "datastream" },
+  })
     .withStt(new AresSTT())
     .withLlm(new CustomLLM({
       apiKey: request.llmKey,
