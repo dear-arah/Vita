@@ -142,7 +142,8 @@ export function Patient() {
     const stored = sessionStorage.getItem(STORAGE_KEY);
     if (!stored) void startNew();
     else api.session(stored).then(setSession).catch(() => startNew());
-    return () => { stopSpeaking(); endCall(); };
+    // Clearing the flag stops a finishing reply from reopening the microphone.
+    return () => { conversingRef.current = false; stopSpeaking(); endCall(); };
   }, [startNew, endCall]);
 
   // During an Agora call the server records each turn; refresh to show the transcript.
@@ -277,7 +278,7 @@ export function Patient() {
             <button className="button small" onClick={() => { setMuted(speakReplies); stopSpeaking(); setSpeaking(false); }} aria-pressed={!speakReplies}>
               {speakReplies ? "Sound on" : "Sound off"}
             </button>
-            <button className="button small" onClick={startNew}>New</button>
+            <button className="button small" onClick={() => { conversingRef.current = false; listener.stop(); void startNew(); }}>New</button>
           </div>
         </header>
 
