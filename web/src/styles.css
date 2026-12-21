@@ -27,7 +27,7 @@
   /* A critically damped spring: quick to start, settles without bounce. */
   --spring: linear(0, .186, .465, .682, .821, .903, .949, .973, .986, .993, 1);
   color-scheme: light dark;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: 100%;
   color: var(--ink);
   background: var(--bg);
