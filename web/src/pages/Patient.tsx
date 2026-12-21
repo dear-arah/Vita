@@ -393,7 +393,7 @@ export function Patient() {
     : speaking ? "Speaking. Tap the red button to stop." : "";
 
   return (
-    <div className="page intake">
+    <div className={`page intake${avatar !== "off" ? " calling" : ""}`}>
       <section className="chat card" aria-label="Conversation with the assistant">
         <header className="chat-head">
           <div className={`orb ${state.toLowerCase()}`} aria-hidden="true"><Icon name="pulse" size={22} /></div>
@@ -425,15 +425,6 @@ export function Patient() {
             </button>
           </div>
         </header>
-
-        {avatar !== "off" && (
-          <div className={`avatar-stage ${avatar}`}>
-            <video id="vita-avatar" autoPlay playsInline aria-label={`${config!.agentName}, an AI avatar`} />
-            <span className="avatar-tag">AI avatar</span>
-            {avatar === "live" && <span className="avatar-time" aria-label={`${avatarLeft} seconds left`}>{Math.floor(avatarLeft / 60)}:{String(avatarLeft % 60).padStart(2, "0")}</span>}
-            {avatar === "connecting" && <span className="avatar-wait">Connecting…</span>}
-          </div>
-        )}
 
         <div className="transcript" ref={transcript} role="log" aria-live="polite">
           {welcome ? (
@@ -540,9 +531,20 @@ export function Patient() {
         </div>
       </section>
 
-      <aside className="panel card" aria-label="Collected information">
-        <IntakePanel session={session} labels={labels} />
-      </aside>
+      <div className="side">
+        {avatar !== "off" && (
+          <section className={`avatar-stage card ${avatar}`} aria-label={`Video call with ${config!.agentName}`}>
+            <video id="vita-avatar" autoPlay playsInline aria-label={`${config!.agentName}, an AI avatar`} />
+            <span className="avatar-tag">AI avatar</span>
+            {avatar === "live" && <span className="avatar-time" aria-label={`${avatarLeft} seconds left`}>{Math.floor(avatarLeft / 60)}:{String(avatarLeft % 60).padStart(2, "0")}</span>}
+            {avatar === "connecting" && <span className="avatar-wait">Connecting…</span>}
+            <button className="avatar-end" onClick={endAvatar} aria-label="End the avatar call"><Icon name="stop" size={16} />End</button>
+          </section>
+        )}
+        <aside className="panel card" aria-label="Collected information">
+          <IntakePanel session={session} labels={labels} />
+        </aside>
+      </div>
       <Sheet open={panelOpen} onClose={() => setPanelOpen(false)} title="Your answers">
         <IntakePanel session={session} labels={labels} />
       </Sheet>
