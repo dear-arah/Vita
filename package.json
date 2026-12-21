@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anam-ai/js-sdk": "^4.31.0",
     "agora-agent-client-toolkit": "^2.11.1",
     "agora-agents": "^2.21.0",
     "agora-rtc-sdk-ng": "^4.24.10",

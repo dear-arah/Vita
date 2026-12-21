@@ -7,15 +7,17 @@ import { InputError } from "./config.ts";
 import { CORE_RULES } from "./safety/rules.ts";
 import { NotFoundError, type Service } from "./service.ts";
 import type { Voice } from "./voice/agora.ts";
+import { AvatarError, type Avatar } from "./voice/anam.ts";
 
 export interface AppOptions {
   service: Service;
   voice: Voice;
+  avatar?: Avatar;
   env?: NodeJS.ProcessEnv;
   staticDir?: string;
 }
 
-export function createApp({ service, voice, env = {}, staticDir }: AppOptions) {
+export function createApp({ service, voice, avatar, env = {}, staticDir }: AppOptions) {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "64kb" }));
@@ -74,6 +76,19 @@ export function createApp({ service, voice, env = {}, staticDir }: AppOptions) {
   app.post("/api/sessions/:id/voice/start", async (req, res) => { res.json(await voice.start(id(req))); });
   app.post("/api/sessions/:id/voice/stop", async (req, res) => { await voice.stop(id(req)); res.status(204).end(); });
 
+  // Talking avatar. The Anam key stays on the server; the page only gets a short-lived session token.
+  app.get("/api/avatar", (_req, res) => {
+    res.json(avatar?.status() ?? { enabled: false, remainingSeconds: 0, sessionSeconds: 0, busy: false });
+  });
+  app.post("/api/avatar/session", async (_req, res) => {
+    if (!avatar) throw new AvatarError("The talking avatar is not set up.", 503);
+    res.status(201).json(await avatar.start());
+  });
+  app.post("/api/avatar/session/:id/end", (req, res) => {
+    avatar?.end(id(req), Number(req.body?.seconds));
+    res.status(204).end();
+  });
+
   app.get("/api/events", (_req, res) => { res.json(service.events.recent()); });
   app.post("/api/demo/reset", (_req, res) => { service.reset(); res.status(204).end(); });
   app.use("/api", () => { throw new NotFoundError("Unknown API route"); });
@@ -81,9 +96,10 @@ export function createApp({ service, voice, env = {}, staticDir }: AppOptions) {
   if (staticDir && existsSync(staticDir)) app.use(express.static(staticDir));
 
   const onError: ErrorRequestHandler = (error, _req, res, _next) => {
-    const status = error instanceof NotFoundError ? 404 : error instanceof InputError ? 400 : (error.status ?? 500);
-    if (status >= 500) console.error(error);
-    res.status(status).json({ error: status >= 500 ? "Something went wrong on the server." : error.message });
+    const status = error instanceof NotFoundError ? 404 : error instanceof InputError ? 400 : error instanceof AvatarError ? error.status : (error.status ?? 500);
+    const plain = status < 500 || error instanceof AvatarError;
+    if (!plain) console.error(error);
+    res.status(status).json({ error: plain ? error.message : "Something went wrong on the server." });
   };
   app.use(onError);
   return app;
