@@ -24,6 +24,13 @@
 - Agora calls give no confidence score, so unclear words are not read back; the patient must catch them at review.
 - Agora calls are English only. Messages typed during a call are not read aloud.
 
+## Avatar
+
+- Tested with a 45-second session on the free plan, driven by typed messages in a desktop browser. Not tested with the user's own voice, on a real phone or in Safari.
+- The free plan allows 3 minutes per session and 30 minutes a month, so the avatar covers only part of an intake. Its terms say no commercial use.
+- Vita counts only the minutes it starts. The true balance is on Anam's dashboard.
+- Anam is told not to keep recordings, but this was not checked on its side.
+
 ## Product
 
 - No sign-in, user roles, organisation separation, audit log or encryption at rest.

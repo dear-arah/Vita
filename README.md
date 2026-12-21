@@ -15,6 +15,7 @@ A patient talks or types about what's bothering them. Vita asks follow-up questi
 - Printable report (save as PDF) and structured JSON
 - Provider dashboard, agent settings, developer preview and website widget
 - Agora live voice: **built, but not yet tested with real Agora credentials**
+- Optional talking avatar from Anam, with a monthly minute cap to protect the free plan ([details](docs/INTEGRATIONS.md#talking-avatar-from-anam-optional))
 
 ## Install (first time only)
 
@@ -66,6 +67,7 @@ open -e .env
 | `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` | Use an AI model to phrase replies |
 | `GROQ_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY` | Backup AI models ([details](docs/INTEGRATIONS.md#backup-ai-models-optional)) |
 | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `AGORA_LLM_PUBLIC_URL` | Agora live voice |
+| `ANAM_API_KEY` | Talking avatar. `ANAM_MONTHLY_MINUTES` and `ANAM_SESSION_SECONDS` set the caps |
 | `WEBHOOK_URL`, `WEBHOOK_SECRET` | Send events to another system |
 
 Step-by-step setup: [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).

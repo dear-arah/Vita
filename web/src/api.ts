@@ -10,6 +10,8 @@ export interface ConfigResponse {
   };
 }
 
+export interface AvatarStatus { enabled: boolean; remainingSeconds: number; sessionSeconds: number; busy: boolean }
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
@@ -48,6 +50,8 @@ export const api = {
   confirm: (id: string) => request<Session>("POST", `/api/sessions/${id}/confirm`),
   startVoice: (id: string) => request<{ appId: string; channel: string; uid: number; token: string }>("POST", `/api/sessions/${id}/voice/start`),
   stopVoice: (id: string) => request<void>("POST", `/api/sessions/${id}/voice/stop`),
+  avatar: () => request<AvatarStatus>("GET", "/api/avatar"),
+  avatarSession: () => request<{ id: string; sessionToken: string; maxSeconds: number; remainingSeconds: number }>("POST", "/api/avatar/session"),
   events: () => request<WebhookEvent[]>("GET", "/api/events"),
   reset: () => request<void>("POST", "/api/demo/reset"),
 };
