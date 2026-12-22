@@ -43,6 +43,7 @@ export function App() {
               <a key={item.path} href={`#/${item.path}`} aria-current={section === item.path ? "page" : undefined}><Icon name={item.icon} size={22} /><span>{item.label}</span></a>
             ))}
           </nav>
+          <div className="top-action"><a className="button primary small" href="#/intake">Start intake</a></div>
         </header>
       )}
       <main>

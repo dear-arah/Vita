@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { captionVisible, extendsSpeech, type Caption } from "../../../shared/speech.ts";
 import type { AgentConfig, FieldId, Session } from "../../../shared/types.ts";
 import { api, ApiError, type AvatarStatus, type ConfigResponse } from "../api.ts";
-import { Sprites, type Placement } from "../sprites.tsx";
 import { Icon, Sheet } from "../ui.tsx";
 import { startAgoraCall, type LiveCall } from "../voice/agora.ts";
 import { startAvatar, type LiveAvatar } from "../voice/anam.ts";
@@ -13,14 +12,6 @@ const EXAMPLES = [
   "I've had a headache since yesterday",
   "I've been coughing for 3 days and have a mild fever",
   "My stomach hurts and I feel nauseous",
-];
-const WELCOME_ART: Placement[] = [
-  ["drop", 11, 8, 40, -10],
-  ["pill", 5, 36, 34, 0],
-  ["sun", 81, 6, 42, 10],
-  ["heart", 88, 33, 30, -12],
-  ["spark", 79, 20, 16, 0],
-  ["dot", 17, 24, 12, 0],
 ];
 const URGENT_EXAMPLE = "I have chest pain and it's hard to breathe";
 
@@ -429,7 +420,6 @@ export function Patient() {
         <div className="transcript" ref={transcript} role="log" aria-live="polite">
           {welcome ? (
             <div className="welcome">
-              <Sprites items={WELCOME_ART} />
               <div className="orb large" aria-hidden="true"><Icon name="pulse" size={34} /></div>
               <h2>{session.messages[0]?.text ?? config!.welcomeMessage}</h2>
               <p>Talk or type. You can review and correct every answer before the report is created.</p>
