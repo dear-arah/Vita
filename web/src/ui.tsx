@@ -31,7 +31,7 @@ export const Icon = ({ name, size = 20 }: { name: keyof typeof PATHS; size?: num
 
 export const Logo = ({ size = 28 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="9" fill="var(--fill)" />
+    <rect width="32" height="32" rx="2" fill="var(--fill)" />
     <path d="M6 17h4.5l3-7 5 13 3-6H26" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
